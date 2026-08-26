@@ -1310,8 +1310,8 @@ function renderBars() {
 
 function renderRecent() {
   const el=document.getElementById('recentMov');
-  const recent=[...STATE.transactions].sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id)).slice(0,6);
-  if (recent.length===0){ el.innerHTML='<div class="empty"><div class="em-icon">◔</div><div class="em-text">Aún no hay movimientos.<br>Toca el botón + para agregar el primero.</div></div>'; return; }
+  const recent=getMonthTx(currentMonth).sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id)).slice(0,6);
+  if (recent.length===0){ el.innerHTML='<div class="empty"><div class="em-icon">◔</div><div class="em-text">Sin movimientos en este mes.<br>Toca el botón + para agregar el primero.</div></div>'; return; }
   el.innerHTML=recent.map(movRow).join('');
   wireMovRows(el);
 }
@@ -1328,17 +1328,17 @@ function movRow(t) {
 
 // ============ MOVIMIENTOS ============
 function renderMovimientos() {
-  let list=[...STATE.transactions];
+  let list=getMonthTx(currentMonth);
   if (filterType!=='all') list=list.filter(t=>t.type===filterType);
   if (filterCat!=='all') list=list.filter(t=>t.category===filterCat);
-  list.sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id));
+  list=[...list].sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id));
   document.getElementById('movCount').textContent=`${list.length} ${list.length===1?'registro':'registros'}`;
   const catEl=document.getElementById('filterCat');
   const cats=filterType==='in'?CATEGORIES_IN:filterType==='out'?CATEGORIES_OUT:ALL_CATS;
   catEl.innerHTML='<div class="chip '+(filterCat==='all'?'active':'')+'" data-c="all">Todas</div>'+cats.map(c=>`<div class="chip ${filterCat===c.id?'active':''}" data-c="${c.id}">${c.icon} ${c.name}</div>`).join('');
   catEl.querySelectorAll('.chip').forEach(c=>c.addEventListener('click',()=>{filterCat=c.dataset.c;renderMovimientos();}));
   const el=document.getElementById('allMov');
-  if (list.length===0){ el.innerHTML='<div class="empty"><div class="em-icon">∅</div><div class="em-text">No hay movimientos con estos filtros.</div></div>'; return; }
+  if (list.length===0){ el.innerHTML='<div class="empty"><div class="em-icon">∅</div><div class="em-text">No hay movimientos en este mes.<br>Toca el botón + para agregar el primero.</div></div>'; return; }
   const g={}; list.forEach(t=>{(g[t.date]=g[t.date]||[]).push(t);});
   el.innerHTML=Object.entries(g).map(([date,items])=>{ const tot=items.reduce((a,b)=>a+(b.type==='in'?1:-1)*parseFloat(b.amount),0); return `<div class="mov-day"><span>${fdLong(date)}</span><span class="dt">${tot>=0?'+':'−'} S/ ${fmt(Math.abs(tot))}</span></div>`+items.map(movRow).join(''); }).join('');
   wireMovRows(el);
