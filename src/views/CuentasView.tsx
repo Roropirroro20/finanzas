@@ -1,0 +1,291 @@
+import { useMemo, useState } from 'react';
+import { Plus } from 'lucide-react';
+import {
+  calcFixedRemain,
+  fixedAppliesToMonth,
+  fixedPenAmount,
+  getDueStatus,
+  getFxRate,
+  getMonthTx,
+  isDebtSettledInMonth,
+  isDebtVisibleInMonth,
+  isRealFlow,
+} from '../lib/calculations';
+import { getCat, MONTHS } from '../lib/constants';
+import { clampDueDay, diffDays, fdShort, monthKey, parseLocalDate, todayDate } from '../lib/dates';
+import { fmt, numVal, round2 } from '../lib/format';
+import { AmountDisplay } from '../components/ui/AmountDisplay';
+import { SegmentedControl } from '../components/ui/SegmentedControl';
+import type { Debt, FinanceState, FixedExpense } from '../types/finance';
+
+interface CuentasViewProps {
+  state: FinanceState;
+  monthDate: Date;
+  busy: boolean;
+  onNewFixed: () => void;
+  onEditFixed: (f: FixedExpense) => void;
+  onDeleteFixed: (id: string) => void;
+  onMarkFixedPaid: (id: string) => void;
+  onNewDebt: () => void;
+  onEditDebt: (d: Debt) => void;
+  onDeleteDebt: (id: string) => void;
+  onToggleDebt: (id: string, settled: boolean) => void;
+}
+
+export function CuentasView({
+  state,
+  monthDate,
+  busy,
+  onNewFixed,
+  onEditFixed,
+  onDeleteFixed,
+  onMarkFixedPaid,
+  onNewDebt,
+  onEditDebt,
+  onDeleteDebt,
+  onToggleDebt,
+}: CuentasViewProps) {
+  const [seg, setSeg] = useState<'fijos' | 'deudas'>('fijos');
+  const mKey = monthKey(monthDate);
+  const y = monthDate.getFullYear();
+  const m = monthDate.getMonth();
+  const fx = getFxRate(state);
+
+  const monthTx = useMemo(() => getMonthTx(state.transactions, monthDate), [state.transactions, monthDate]);
+  const paidFixedIds = useMemo(
+    () => new Set(monthTx.filter((t) => isRealFlow(t) && t.type === 'out' && t.fixedId).map((t) => t.fixedId as string)),
+    [monthTx]
+  );
+
+  const activeFixed = useMemo(
+    () =>
+      state.fixedExpenses
+        .filter((f) => f.active !== false && fixedAppliesToMonth(f, mKey))
+        .sort((a, b) => (a.dueDay ?? 99) - (b.dueDay ?? 99)),
+    [state.fixedExpenses, mKey]
+  );
+  const fixedTotal = useMemo(
+    () => round2(activeFixed.reduce((a, f) => a + fixedPenAmount(f, fx), 0)),
+    [activeFixed, fx]
+  );
+  const fixedPending = useMemo(
+    () => round2(activeFixed.filter((f) => !paidFixedIds.has(f.id)).reduce((a, f) => a + fixedPenAmount(f, fx), 0)),
+    [activeFixed, paidFixedIds, fx]
+  );
+
+  const visibleDebts = useMemo(
+    () =>
+      state.debts
+        .filter((d) => isDebtVisibleInMonth(d, mKey))
+        .sort((a, b) => (isDebtSettledInMonth(a, mKey) ? 1 : 0) - (isDebtSettledInMonth(b, mKey) ? 1 : 0)),
+    [state.debts, mKey]
+  );
+  const activeDebts = visibleDebts.filter((d) => !isDebtSettledInMonth(d, mKey));
+  const oweTotal = round2(activeDebts.filter((d) => d.direction === 'owe').reduce((a, d) => a + numVal(d.amount), 0));
+  const owedTotal = round2(activeDebts.filter((d) => d.direction === 'owed').reduce((a, d) => a + numVal(d.amount), 0));
+
+  const today = todayDate();
+
+  return (
+    <div>
+      <div className="view-head">
+        <div>
+          <div className="view-eyebrow">Compromisos del mes</div>
+          <h1 className="view-title">Fijos y deudas</h1>
+        </div>
+        <SegmentedControl<'fijos' | 'deudas'>
+          layoutId="cuentas-seg"
+          value={seg}
+          onChange={setSeg}
+          options={[
+            { value: 'fijos', label: 'Gastos fijos' },
+            { value: 'deudas', label: 'Deudas' },
+          ]}
+        />
+      </div>
+
+      {seg === 'fijos' ? (
+        <>
+          <div className="sum-strip">
+            <div className="sum-box">
+              <div className="k">Total fijo del mes</div>
+              <div className="v"><AmountDisplay value={fixedTotal} /></div>
+            </div>
+            <div className="sum-box">
+              <div className="k">Pendiente este mes</div>
+              <div className="v" style={{ color: fixedPending > 0 ? 'var(--amber)' : 'var(--green)' }}>
+                <AmountDisplay value={fixedPending} />
+              </div>
+            </div>
+          </div>
+
+          <div className="card-head" style={{ marginBottom: 10 }}>
+            <div className="card-title">Tus gastos fijos</div>
+            <button type="button" className="btn green inline" onClick={onNewFixed}>
+              <Plus size={14} /> Agregar
+            </button>
+          </div>
+
+          {activeFixed.length === 0 ? (
+            <div className="card empty">
+              <div className="empty-text">
+                No hay gastos fijos vigentes para este mes. Agrega tus suscripciones, servicios o cuotas.
+              </div>
+            </div>
+          ) : (
+            <div className="li-grid">
+              {activeFixed.map((f) => {
+                const cat = getCat(f.category);
+                const paid = paidFixedIds.has(f.id);
+                const clamped = f.dueDay ? clampDueDay(y, m, f.dueDay) : null;
+                const dueDateObj = clamped ? new Date(y, m, clamped) : null;
+                const penAmt = fixedPenAmount(f, fx);
+                const dueStatus = paid ? null : getDueStatus(dueDateObj, mKey);
+                const remain = calcFixedRemain(f, mKey, paid);
+
+                return (
+                  <div key={f.id} className="li-card">
+                    <div className="li-top">
+                      <div className="cat-icon" style={{ background: `${cat.color}1e` }}>{cat.icon}</div>
+                      <div className="li-body">
+                        <div className="li-name">
+                          <span>{f.name}</span>
+                          {remain !== null && (
+                            <span className={`tag ${remain === 0 && paid ? 'ok' : ''}`}>
+                              {remain === 0 && paid
+                                ? '✓ Última cuota'
+                                : `${remain} ${remain === 1 ? 'pago rest.' : 'pagos rest.'}`}
+                            </span>
+                          )}
+                        </div>
+                        <div className="li-sub">
+                          {cat.name}
+                          {clamped ? ` · Vence el ${clamped} de ${MONTHS[m].substring(0, 3)}.` : ''}
+                          {f.currency === 'USD' && f.origAmount ? ` · $ ${fmt(f.origAmount)}` : ''}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="li-amt"><AmountDisplay value={penAmt} /></div>
+                        <div className="li-status">
+                          {paid ? (
+                            <span className="st-paid">✓ Pagado</span>
+                          ) : dueStatus?.level === 'overdue' ? (
+                            <span className="st-over">{dueStatus.label}</span>
+                          ) : dueStatus?.level === 'soon' ? (
+                            <span className="st-pending">{dueStatus.label}</span>
+                          ) : (
+                            <span className="st-pending">Pendiente</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="li-actions">
+                      {!paid && (
+                        <button type="button" className="primary" disabled={busy} onClick={() => onMarkFixedPaid(f.id)}>
+                          Marcar pagado
+                        </button>
+                      )}
+                      <button type="button" onClick={() => onEditFixed(f)}>Editar</button>
+                      <button type="button" className="del" onClick={() => onDeleteFixed(f.id)}>Borrar</button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          <div className="sum-strip">
+            <div className="sum-box">
+              <div className="k">Yo debo</div>
+              <div className="v" style={{ color: 'var(--clay)' }}><AmountDisplay value={oweTotal} /></div>
+            </div>
+            <div className="sum-box">
+              <div className="k">Me deben</div>
+              <div className="v" style={{ color: 'var(--green)' }}><AmountDisplay value={owedTotal} /></div>
+            </div>
+          </div>
+
+          <div className="card-head" style={{ marginBottom: 10 }}>
+            <div className="card-title">Registro de deudas</div>
+            <button type="button" className="btn green inline" onClick={onNewDebt}>
+              <Plus size={14} /> Agregar
+            </button>
+          </div>
+
+          {visibleDebts.length === 0 ? (
+            <div className="card empty">
+              <div className="empty-text">Sin deudas registradas en este mes.</div>
+            </div>
+          ) : (
+            <div className="li-grid">
+              {visibleDebts.map((d) => {
+                const isOwe = d.direction === 'owe';
+                const color = isOwe ? 'var(--clay)' : 'var(--green)';
+                const settledInMonth = isDebtSettledInMonth(d, mKey);
+                const settledLater = Boolean(d.settled && !settledInMonth);
+                const dd = d.dueDate ? parseLocalDate(d.dueDate) : null;
+                const diff = dd ? diffDays(dd, today) : null;
+                const over = !settledInMonth && !settledLater && isOwe && diff !== null && diff < 0;
+
+                return (
+                  <div key={d.id} className={`li-card ${settledInMonth ? 'settled' : ''}`}>
+                    <div className="li-top">
+                      <div className="cat-icon" style={{ background: isOwe ? 'var(--clay-soft)' : 'var(--green-soft)' }}>
+                        {isOwe ? '⬆️' : '⬇️'}
+                      </div>
+                      <div className="li-body">
+                        <div className="li-name">
+                          <span>{d.person}</span>
+                          {d.currency === 'USD' && d.origAmount && (
+                            <span className="tag usd">$ {fmt(d.origAmount)}</span>
+                          )}
+                        </div>
+                        <div className="li-sub">
+                          {isOwe ? 'Le debes' : 'Te debe'}
+                          {d.note ? ` · ${d.note}` : ''}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="li-amt" style={{ color }}><AmountDisplay value={d.amount} /></div>
+                        <div className="li-status">
+                          {settledInMonth ? (
+                            <span className="st-paid">✓ Saldada</span>
+                          ) : over ? (
+                            <span className="st-over">Vencida ({Math.abs(diff!)} d)</span>
+                          ) : dd && diff === 0 ? (
+                            <span className="st-pending">Vence hoy</span>
+                          ) : settledLater ? (
+                            <span className="li-sub">Saldada en {d.settledMonth}</span>
+                          ) : d.dueDate ? (
+                            <span className="st-pending">Vence {fdShort(d.dueDate)}</span>
+                          ) : (
+                            <span className="li-sub">Sin fecha</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="li-actions">
+                      {d.settled ? (
+                        <button type="button" disabled={busy} onClick={() => onToggleDebt(d.id, false)}>Reabrir</button>
+                      ) : (
+                        <>
+                          <button type="button" className="primary" disabled={busy} onClick={() => onToggleDebt(d.id, true)}>
+                            Marcar saldada
+                          </button>
+                          <button type="button" onClick={() => onEditDebt(d)}>Editar</button>
+                        </>
+                      )}
+                      <button type="button" className="del" onClick={() => onDeleteDebt(d.id)}>Borrar</button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

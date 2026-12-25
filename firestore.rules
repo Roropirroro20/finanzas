@@ -1,0 +1,39 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Cada usuario solo puede leer y escribir su propio documento finances
+    match /users/{userId}/data/{docId} {
+      allow read: if request.auth != null
+                  && request.auth.uid == userId
+                  && docId == 'finances';
+
+      allow create, update: if request.auth != null
+                            && request.auth.uid == userId
+                            && docId == 'finances'
+                            && request.resource.data.keys().hasAll([
+                              'transactions',
+                              'fixedExpenses',
+                              'debts',
+                              'monthlyGoals',
+                              'goals',
+                              'settings'
+                            ])
+                            && request.resource.data.transactions is list
+                            && request.resource.data.fixedExpenses is list
+                            && request.resource.data.debts is list
+                            && request.resource.data.monthlyGoals is list
+                            && request.resource.data.goals is map
+                            && request.resource.data.settings is map;
+
+      allow delete: if request.auth != null
+                    && request.auth.uid == userId
+                    && docId == 'finances';
+    }
+
+    // Denegar cualquier otra ruta por defecto
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

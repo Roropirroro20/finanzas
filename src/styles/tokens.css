@@ -1,0 +1,51 @@
+:root {
+  /* Superficies y bordes hairline */
+  --bg: #F4F5F2;
+  --surface: #FFFFFF;
+  --surface-2: #ECEFE9;
+  --surface-hover: #FAFBF9;
+  --dark: #141D18;
+  --dark-2: #1D2822;
+  --dark-line: rgba(255, 255, 255, 0.09);
+  --dark-muted: #8FA69A;
+  --dark-ink: #F4F6F3;
+
+  /* Tintas */
+  --ink: #141D18;
+  --ink-2: #4A554E;
+  --muted: #7C8780;
+  --line: #E2E6E0;
+  --line-2: #ECEFE9;
+
+  /* Acentos funcionales */
+  --green: #0F7A56;
+  --green-soft: #E3F1EB;
+  --green-ink: #0A5A3F;
+  --green-light: #64CFA6;
+
+  --clay: #C24D30;
+  --clay-soft: #F8E8E3;
+  --clay-light: #F09B84;
+
+  --amber: #B47F22;
+  --amber-soft: #F6ECD6;
+
+  --indigo: #5E54A4;
+  --indigo-soft: #ECEAF7;
+
+  --blue: #3471A6;
+  --blue-soft: #E6EFF7;
+
+  /* Radios y layout */
+  --radius-sm: 10px;
+  --radius: 16px;
+  --radius-lg: 20px;
+  --shadow-xs: 0 1px 2px rgba(20, 29, 24, 0.035);
+  --shadow-pop: 0 14px 36px rgba(20, 29, 24, 0.14);
+  --sidebar-w: 240px;
+
+  /* Tipografías */
+  --font-display: 'Bricolage Grotesque', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}

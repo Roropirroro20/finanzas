@@ -1,0 +1,44 @@
+import { CARD_PAY_METHODS, METHODS } from './constants';
+import type { TxType } from '../types/finance';
+
+export function getSavedMethod(type: TxType): string {
+  const key = type === 'in' ? 'finanzas_last_method_in' : 'finanzas_last_method_out';
+  try {
+    const val = localStorage.getItem(key);
+    if (val && METHODS.some((m) => m.id === val)) return val;
+  } catch {
+    // ignore private-mode storage restrictions
+  }
+  return 'efectivo';
+}
+
+export function setSavedMethod(type: TxType, method: string): void {
+  const key = type === 'in' ? 'finanzas_last_method_in' : 'finanzas_last_method_out';
+  try {
+    if (METHODS.some((m) => m.id === method)) {
+      localStorage.setItem(key, method);
+    }
+  } catch {
+    // ignore private-mode storage restrictions
+  }
+}
+
+export function getSavedCardPayMethod(): string {
+  try {
+    const val = localStorage.getItem('finanzas_last_cardpay_method');
+    if (val && CARD_PAY_METHODS.some((m) => m.id === val)) return val;
+  } catch {
+    // ignore private-mode storage restrictions
+  }
+  return 'debito';
+}
+
+export function setSavedCardPayMethod(method: string): void {
+  try {
+    if (CARD_PAY_METHODS.some((m) => m.id === method)) {
+      localStorage.setItem('finanzas_last_cardpay_method', method);
+    }
+  } catch {
+    // ignore private-mode storage restrictions
+  }
+}

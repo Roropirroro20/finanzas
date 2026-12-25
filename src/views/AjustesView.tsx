@@ -1,0 +1,246 @@
+import { useEffect, useState } from 'react';
+import { Download, LogOut, Trash2 } from 'lucide-react';
+import type { User } from 'firebase/auth';
+import { exportTransactionsCSV, numVal, round2 } from '../lib/format';
+import type { FinanceSettings, FinanceState } from '../types/finance';
+
+interface AjustesViewProps {
+  user: User;
+  state: FinanceState;
+  onUpdateSettings: (patch: Partial<FinanceSettings>, message?: string) => Promise<boolean>;
+  onResetAll: () => Promise<boolean>;
+  onSignOut: () => Promise<void>;
+  onNotify: (msg: string, tone?: 'default' | 'ok' | 'warn' | 'bad') => void;
+}
+
+export function AjustesView({
+  user,
+  state,
+  onUpdateSettings,
+  onResetAll,
+  onSignOut,
+  onNotify,
+}: AjustesViewProps) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const [sueldo, setSueldo] = useState(String(state.settings.sueldo || 1025));
+  const [opening, setOpening] = useState(String(numVal(state.settings.openingBalance)));
+  const [fx, setFx] = useState(String(state.settings.fxRate || 3.75));
+  const [savingsPct, setSavingsPct] = useState(String(state.settings.budget?.savings ?? 20));
+
+  useEffect(() => {
+    setSueldo(String(state.settings.sueldo || 1025));
+    setOpening(String(numVal(state.settings.openingBalance)));
+    setFx(String(state.settings.fxRate || 3.75));
+    setSavingsPct(String(state.settings.budget?.savings ?? 20));
+  }, [state.settings]);
+
+  const name = user.displayName || 'Usuario';
+  const email = user.email || '';
+  const initial = name.charAt(0).toUpperCase();
+
+  const saveSueldo = () => {
+    const v = parseFloat(sueldo);
+    if (v > 0) void onUpdateSettings({ sueldo: round2(v) }, 'Sueldo actualizado');
+  };
+
+  const saveOpening = () => {
+    const trimmed = opening.trim();
+    const v = trimmed === '' ? 0 : parseFloat(trimmed);
+    if (!Number.isFinite(v)) {
+      onNotify('Ingresa un saldo válido', 'warn');
+      return;
+    }
+    void onUpdateSettings({ openingBalance: round2(v) }, 'Saldo inicial actualizado');
+  };
+
+  const saveFx = () => {
+    const v = parseFloat(fx);
+    if (v > 0) void onUpdateSettings({ fxRate: round2(v) }, 'Tipo de cambio actualizado');
+  };
+
+  const saveSavings = () => {
+    const s = parseInt(savingsPct, 10) || 0;
+    if (s < 1 || s > 90) {
+      onNotify('Ingresa un % entre 1 y 90', 'warn');
+      return;
+    }
+    const wants = Math.round((100 - s) * 0.375);
+    const needs = 100 - s - wants;
+    void onUpdateSettings({ budget: { needs, wants, savings: s } }, 'Meta de ahorro guardada');
+  };
+
+  const handleExport = () => {
+    const ok = exportTransactionsCSV(state.transactions);
+    onNotify(ok ? 'CSV descargado' : 'No hay movimientos para exportar', ok ? 'ok' : 'warn');
+  };
+
+  const handleReset = () => {
+    if (!window.confirm('¿Borrar TODOS los datos? Esta acción es irreversible.')) return;
+    if (!window.confirm('Última confirmación: se eliminarán todos tus movimientos, fijos, deudas y metas.')) return;
+    void onResetAll();
+  };
+
+  return (
+    <div>
+      <div className="view-head">
+        <div>
+          <div className="view-eyebrow">Configuración</div>
+          <h1 className="view-title">Ajustes</h1>
+        </div>
+      </div>
+
+      <section className="card sec-block">
+        <div className="setting-row">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+            <div className="avatar lg">
+              {user.photoURL && !imgFailed ? (
+                <img
+                  src={user.photoURL}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  onError={() => setImgFailed(true)}
+                />
+              ) : (
+                initial
+              )}
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <div className="setting-lbl">{name}</div>
+              <div className="setting-desc" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {email}
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="btn secondary inline"
+            onClick={() => {
+              if (window.confirm('¿Cerrar sesión?')) void onSignOut();
+            }}
+          >
+            <LogOut size={14} /> Salir
+          </button>
+        </div>
+      </section>
+
+      <section className="card sec-block">
+        <div className="card-title" style={{ marginBottom: 12 }}>Parámetros financieros</div>
+
+        <div className="setting-row">
+          <div>
+            <div className="setting-lbl">Sueldo mensual referencial</div>
+            <div className="setting-desc">Base para proyecciones y meta general de ahorro.</div>
+          </div>
+          <div className="setting-input-wrap">
+            <span className="num" style={{ color: 'var(--muted)' }}>S/</span>
+            <input
+              type="number"
+              className="setting-input"
+              min="0"
+              step="50"
+              inputMode="decimal"
+              value={sueldo}
+              onChange={(e) => setSueldo(e.target.value)}
+              onBlur={saveSueldo}
+              onKeyDown={(e) => { if (e.key === 'Enter') saveSueldo(); }}
+            />
+          </div>
+        </div>
+
+        <div className="setting-row">
+          <div>
+            <div className="setting-lbl">Saldo inicial histórico</div>
+            <div className="setting-desc">
+              Dinero previo al uso de la app. Se refleja en tu acumulado histórico sin alterar el balance mensual.
+            </div>
+          </div>
+          <div className="setting-input-wrap">
+            <span className="num" style={{ color: 'var(--muted)' }}>S/</span>
+            <input
+              type="number"
+              className="setting-input"
+              step="0.01"
+              inputMode="decimal"
+              placeholder="0"
+              value={opening}
+              onChange={(e) => setOpening(e.target.value)}
+              onBlur={saveOpening}
+              onKeyDown={(e) => { if (e.key === 'Enter') saveOpening(); }}
+            />
+          </div>
+        </div>
+
+        <div className="setting-row">
+          <div>
+            <div className="setting-lbl">Tipo de cambio (USD → PEN)</div>
+            <div className="setting-desc">1 dólar equivale a este monto en soles al registrar o pagar en USD.</div>
+          </div>
+          <div className="setting-input-wrap">
+            <span className="num" style={{ color: 'var(--muted)' }}>S/</span>
+            <input
+              type="number"
+              className="setting-input"
+              min="1"
+              step="0.01"
+              inputMode="decimal"
+              value={fx}
+              onChange={(e) => setFx(e.target.value)}
+              onBlur={saveFx}
+              onKeyDown={(e) => { if (e.key === 'Enter') saveFx(); }}
+            />
+          </div>
+        </div>
+
+        <div className="setting-row">
+          <div>
+            <div className="setting-lbl">% de ahorro objetivo</div>
+            <div className="setting-desc">Define tu meta mensual (regla sugerida 50/30/20).</div>
+          </div>
+          <div className="setting-input-wrap">
+            <input
+              type="number"
+              className="setting-input"
+              style={{ width: 82 }}
+              min="1"
+              max="90"
+              step="1"
+              inputMode="numeric"
+              value={savingsPct}
+              onChange={(e) => setSavingsPct(e.target.value)}
+              onBlur={saveSavings}
+              onKeyDown={(e) => { if (e.key === 'Enter') saveSavings(); }}
+            />
+            <span className="num" style={{ color: 'var(--muted)' }}>%</span>
+          </div>
+        </div>
+      </section>
+
+      <section className="card sec-block">
+        <div className="card-title" style={{ marginBottom: 12 }}>Datos</div>
+        <div className="setting-row" style={{ cursor: 'pointer' }} onClick={handleExport}>
+          <div>
+            <div className="setting-lbl">Exportar a CSV</div>
+            <div className="setting-desc">Descarga tus movimientos con moneda original, tipo de cambio y pagos TC.</div>
+          </div>
+          <button type="button" className="btn secondary inline" onClick={(e) => { e.stopPropagation(); handleExport(); }}>
+            <Download size={14} /> Descargar
+          </button>
+        </div>
+
+        <div className="setting-row">
+          <div>
+            <div className="setting-lbl" style={{ color: 'var(--clay)' }}>Borrar todos los datos</div>
+            <div className="setting-desc">Acción irreversible en tu cuenta de Firestore.</div>
+          </div>
+          <button type="button" className="btn danger inline" onClick={handleReset}>
+            <Trash2 size={14} /> Borrar
+          </button>
+        </div>
+      </section>
+
+      <div className="author-legend">
+        Mis Finanzas v3 · Diseñado por <strong>Rodrigo Mendoza</strong>
+      </div>
+    </div>
+  );
+}
