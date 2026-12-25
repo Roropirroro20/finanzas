@@ -307,6 +307,7 @@ export default function App() {
           busy={store.busy}
           onClose={() => setMovModal({ open: false, editing: null })}
           onSave={(input) => store.saveMovement(input, monthNav.month)}
+          onSaveInstallment={(input) => store.saveInstallmentPurchase(input, monthNav.month)}
           onDelete={(id) => store.deleteMovement(id)}
           onNotify={notify}
         />

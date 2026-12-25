@@ -21,6 +21,7 @@ import type {
   FrequentTemplate,
   GoalPacing,
   HealthResult,
+  InstallmentPlan,
   MonthlyGoal,
   MonthSummary,
   Recommendation,
@@ -30,15 +31,27 @@ import type {
   UpcomingItem,
 } from '../types/finance';
 
+function dedupeById<T extends { id: string }>(arr: T[]): T[] {
+  const seen = new Set<string>();
+  const out: T[] = [];
+  for (const item of arr) {
+    if (!item || typeof item !== 'object') continue;
+    if (item.id && seen.has(item.id)) continue;
+    if (item.id) seen.add(item.id);
+    out.push(item);
+  }
+  return out;
+}
+
 export function normalizeState(raw?: Partial<FinanceState> | null): FinanceState {
   if (!raw) return createEmptyState();
   const base = createEmptyState();
   const rawSettings = raw.settings ?? ({} as Partial<FinanceState['settings']>);
   return {
-    transactions: Array.isArray(raw.transactions) ? raw.transactions : [],
-    fixedExpenses: Array.isArray(raw.fixedExpenses) ? raw.fixedExpenses : [],
-    debts: Array.isArray(raw.debts) ? raw.debts : [],
-    monthlyGoals: Array.isArray(raw.monthlyGoals) ? raw.monthlyGoals : [],
+    transactions: Array.isArray(raw.transactions) ? dedupeById(raw.transactions) : [],
+    fixedExpenses: Array.isArray(raw.fixedExpenses) ? dedupeById(raw.fixedExpenses) : [],
+    debts: Array.isArray(raw.debts) ? dedupeById(raw.debts) : [],
+    monthlyGoals: Array.isArray(raw.monthlyGoals) ? dedupeById(raw.monthlyGoals) : [],
     goals: {
       generalPct: numVal(raw.goals?.generalPct) || base.goals.generalPct,
       specific: Array.isArray(raw.goals?.specific) ? raw.goals.specific : [],
@@ -332,6 +345,7 @@ export function getUpcomingItems(
         category: f.category,
         dueLabel: clamped ? `el ${clamped} de ${mAbbr}.` : 'sin fecha fija',
         status: getDueStatus(dueDateObj, mKey, now),
+        note: f.installment || (f.termMonths && f.startMonth) ? formatInstallmentTag(f, mKey) : null,
       });
     });
 
@@ -357,6 +371,7 @@ export function getUpcomingItems(
         category: null,
         dueLabel: `el ${day} ${MONTHS[Number(dm) - 1].substring(0, 3)}`,
         status: getDueStatus(dd, mKey, now),
+        note: null,
       });
     });
 
@@ -728,4 +743,161 @@ export function getPreviousMonthGoalsToCopy(
     monthlyGoals.filter((g) => g.month === targetMonthKey).map((g) => g.category)
   );
   return monthlyGoals.filter((g) => g.month === prevKey && !existingCats.has(g.category));
+}
+
+function frenchTotal(principal: number, months: number, tem: number): number {
+  return principal * (tem / (1 - Math.pow(1 + tem, -months))) * months;
+}
+
+export function calcInstallmentFromTea(
+  principal: number,
+  months: number,
+  teaPct: number
+): InstallmentPlan | null {
+  if (!Number.isFinite(principal) || principal <= 0 || !Number.isInteger(months) || months < 2) {
+    return null;
+  }
+  const p = round2(principal);
+  const safeTea = Number.isFinite(teaPct) && teaPct > 0 ? teaPct : 0;
+  if (safeTea === 0) {
+    return {
+      principal: p,
+      months,
+      withInterest: false,
+      teaPct: 0,
+      temPct: 0,
+      monthlyPayment: round2(p / months),
+      totalPayable: p,
+      totalInterest: 0,
+    };
+  }
+  const tem = Math.pow(1 + safeTea / 100, 1 / 12) - 1;
+  const monthlyPayment = round2((p * tem) / (1 - Math.pow(1 + tem, -months)));
+  const totalPayable = round2(monthlyPayment * months);
+  const totalInterest = Math.max(0, round2(totalPayable - p));
+  return {
+    principal: p,
+    months,
+    withInterest: true,
+    teaPct: round2(safeTea),
+    temPct: round2(tem * 100),
+    monthlyPayment,
+    totalPayable,
+    totalInterest,
+  };
+}
+
+export function calcInstallmentFromTotal(
+  principal: number,
+  months: number,
+  totalPayable: number
+): InstallmentPlan | null {
+  if (
+    !Number.isFinite(principal) ||
+    principal <= 0 ||
+    !Number.isInteger(months) ||
+    months < 2 ||
+    !Number.isFinite(totalPayable) ||
+    totalPayable <= 0
+  ) {
+    return null;
+  }
+  const p = round2(principal);
+  const t = round2(totalPayable);
+  if (t <= p) {
+    return {
+      principal: p,
+      months,
+      withInterest: false,
+      teaPct: 0,
+      temPct: 0,
+      monthlyPayment: round2(p / months),
+      totalPayable: p,
+      totalInterest: 0,
+    };
+  }
+  const monthlyPayment = round2(t / months);
+  const totalInterest = round2(t - p);
+  let lo = 0;
+  let hi = 0.05;
+  while (frenchTotal(p, months, hi) < t && hi < 20) {
+    hi *= 2;
+  }
+  for (let i = 0; i < 64; i++) {
+    const mid = (lo + hi) / 2;
+    if (frenchTotal(p, months, mid) < t) {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+  const tem = (lo + hi) / 2;
+  const teaPct = round2((Math.pow(1 + tem, 12) - 1) * 100);
+  const temPct = round2(tem * 100);
+  return {
+    principal: p,
+    months,
+    withInterest: true,
+    teaPct,
+    temPct,
+    monthlyPayment,
+    totalPayable: t,
+    totalInterest,
+  };
+}
+
+export function calcFixedInstallmentNumber(f: FixedExpense, mKey: string): number | null {
+  if (!f.termMonths || !f.startMonth) return null;
+  const [sy, sm] = f.startMonth.split('-').map(Number);
+  const [my, mm] = mKey.split('-').map(Number);
+  const idx = (my * 12 + (mm - 1)) - (sy * 12 + (sm - 1)) + 1;
+  if (idx < 1 || idx > f.termMonths) return null;
+  return idx;
+}
+
+export function formatInstallmentTag(f: FixedExpense, mKey?: string): string | null {
+  const parts: string[] = [];
+  if (mKey && f.termMonths && f.startMonth) {
+    const num = calcFixedInstallmentNumber(f, mKey);
+    if (num !== null) {
+      parts.push(`Cuota ${num}/${f.termMonths}`);
+    }
+  } else if (f.termMonths) {
+    parts.push(`${f.termMonths} cuotas`);
+  }
+  if (f.installment) {
+    if (!f.installment.withInterest || !f.installment.tea || f.installment.tea <= 0) {
+      parts.push('sin int.');
+    } else {
+      const teaStr = Number(f.installment.tea.toFixed(1));
+      parts.push(`TEA ${teaStr}%`);
+    }
+  }
+  return parts.length > 0 ? parts.join(' · ') : null;
+}
+
+export function formatInstallmentTxDesc(f: FixedExpense, mKey: string): string {
+  if (f.installment) {
+    const tag = formatInstallmentTag(f, mKey);
+    return tag ? `${f.name} (${tag})` : f.name;
+  }
+  return f.name;
+}
+
+export function getDuplicateFixedIds(fixedExpenses: FixedExpense[]): Set<string> {
+  const groups = new Map<string, string[]>();
+  for (const f of fixedExpenses) {
+    if (f.active === false) continue;
+    const key = `${f.name.trim().toLowerCase()}|${round2(numVal(f.amount))}|${f.dueDay ?? ''}|${f.category}`;
+    const list = groups.get(key) ?? [];
+    list.push(f.id);
+    groups.set(key, list);
+  }
+  const dups = new Set<string>();
+  for (const ids of groups.values()) {
+    if (ids.length > 1) {
+      for (const id of ids) dups.add(id);
+    }
+  }
+  return dups;
 }

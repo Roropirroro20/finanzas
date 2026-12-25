@@ -16,9 +16,10 @@ interface CashflowBarsProps {
   labels: string[];
   incomes: number[];
   expenses: number[];
+  wide?: boolean;
 }
 
-export function CashflowBars({ labels, incomes, expenses }: CashflowBarsProps) {
+export function CashflowBars({ labels, incomes, expenses, wide = false }: CashflowBarsProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const chartRef = useRef<Chart<'bar'> | null>(null);
 
@@ -46,6 +47,7 @@ export function CashflowBars({ labels, incomes, expenses }: CashflowBarsProps) {
             borderRadius: 6,
             barPercentage: 0.66,
             categoryPercentage: 0.62,
+            maxBarThickness: 32,
           },
           {
             label: 'Egresos',
@@ -54,6 +56,7 @@ export function CashflowBars({ labels, incomes, expenses }: CashflowBarsProps) {
             borderRadius: 6,
             barPercentage: 0.66,
             categoryPercentage: 0.62,
+            maxBarThickness: 32,
           },
         ],
       },
@@ -112,7 +115,7 @@ export function CashflowBars({ labels, incomes, expenses }: CashflowBarsProps) {
   }, []);
 
   return (
-    <div className="chart-wrap">
+    <div className={`chart-wrap ${wide ? 'cashflow-wide' : ''}`}>
       <canvas ref={canvasRef} />
     </div>
   );

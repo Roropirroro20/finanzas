@@ -36,6 +36,14 @@ export interface Transaction {
   createdAt?: number;
 }
 
+export interface FixedInstallmentInfo {
+  principal: number;
+  totalPayable: number;
+  totalInterest: number;
+  tea: number | null;
+  withInterest: boolean;
+}
+
 export interface FixedExpense {
   id: string;
   name: string;
@@ -50,6 +58,7 @@ export interface FixedExpense {
   startMonth?: string | null; // YYYY-MM
   createdMonth?: string; // YYYY-MM
   active?: boolean;
+  installment?: FixedInstallmentInfo | null;
 }
 
 export interface Debt {
@@ -143,6 +152,18 @@ export interface UpcomingItem {
   category: string | null;
   dueLabel: string;
   status: DueStatus;
+  note?: string | null;
+}
+
+export interface InstallmentPlan {
+  principal: number;
+  months: number;
+  withInterest: boolean;
+  teaPct: number;
+  temPct: number;
+  monthlyPayment: number;
+  totalPayable: number;
+  totalInterest: number;
 }
 
 export interface SafeToSpendInfo {

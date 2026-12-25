@@ -5,6 +5,7 @@ import {
   fixedAppliesToMonth,
   fixedPenAmount,
   getDueStatus,
+  getDuplicateFixedIds,
   getFxRate,
   getMonthTx,
   isDebtSettledInMonth,
@@ -64,6 +65,7 @@ export function CuentasView({
         .sort((a, b) => (a.dueDay ?? 99) - (b.dueDay ?? 99)),
     [state.fixedExpenses, mKey]
   );
+  const dupFixedIds = useMemo(() => getDuplicateFixedIds(activeFixed), [activeFixed]);
   const fixedTotal = useMemo(
     () => round2(activeFixed.reduce((a, f) => a + fixedPenAmount(f, fx), 0)),
     [activeFixed, fx]
@@ -142,6 +144,8 @@ export function CuentasView({
                 const penAmt = fixedPenAmount(f, fx);
                 const dueStatus = paid ? null : getDueStatus(dueDateObj, mKey);
                 const remain = calcFixedRemain(f, mKey, paid);
+                const isDup = dupFixedIds.has(f.id);
+                const curSym = f.currency === 'USD' ? '$' : 'S/';
 
                 return (
                   <div key={f.id} className="li-card">
@@ -157,11 +161,23 @@ export function CuentasView({
                                 : `${remain} ${remain === 1 ? 'pago rest.' : 'pagos rest.'}`}
                             </span>
                           )}
+                          {f.installment && (
+                            !f.installment.withInterest || !f.installment.tea || f.installment.tea <= 0 ? (
+                              <span className="tag ok">Sin int.</span>
+                            ) : (
+                              <span className="tag fixed">TEA {Number(f.installment.tea.toFixed(1))}%</span>
+                            )
+                          )}
+                          {isDup && <span className="tag soon">Posible duplicado</span>}
                         </div>
                         <div className="li-sub">
                           {cat.name}
                           {clamped ? ` · Vence el ${clamped} de ${MONTHS[m].substring(0, 3)}.` : ''}
                           {f.currency === 'USD' && f.origAmount ? ` · $ ${fmt(f.origAmount)}` : ''}
+                          {f.installment && ` · Compra ${curSym} ${fmt(f.installment.principal)}`}
+                          {f.installment && f.installment.totalInterest > 0
+                            ? ` · Total ${curSym} ${fmt(f.installment.totalPayable)}`
+                            : ''}
                         </div>
                       </div>
                       <div>

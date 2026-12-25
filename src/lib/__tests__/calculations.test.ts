@@ -3,20 +3,27 @@ import { createEmptyState } from '../constants';
 import {
   avgRecent,
   calcCategoryGoalPacing,
+  calcFixedInstallmentNumber,
   calcFixedRemain,
   calcHealthScore,
+  calcInstallmentFromTea,
+  calcInstallmentFromTotal,
   calcMonthSummary,
   carryOverInto,
   fixedAppliesToMonth,
   fixedPenAmount,
+  formatInstallmentTag,
+  formatInstallmentTxDesc,
   getCategoryBreakdown,
   getDueStatus,
+  getDuplicateFixedIds,
   getFrequentTemplates,
   getPreviousMonthGoalsToCopy,
   getTwelveMonthCumulative,
   getUpcomingItems,
   isDebtSettledInMonth,
   isDebtVisibleInMonth,
+  normalizeState,
   spentInCatMonth,
   sumBy,
 } from '../calculations';
@@ -263,5 +270,152 @@ describe('analytics, quick templates, pacing, and copy goals', () => {
     ];
     const toCopy = getPreviousMonthGoalsToCopy(goals, '2026-12');
     expect(toCopy.map((g) => g.category)).toEqual(['salidas']);
+  });
+});
+
+describe('installment purchases (sistema francés & sin intereses)', () => {
+  it('calculates interest-free installments with exact division, cent rounding, and custom terms', () => {
+    const exact = calcInstallmentFromTea(1200, 6, 0);
+    expect(exact).toEqual({
+      principal: 1200,
+      months: 6,
+      withInterest: false,
+      teaPct: 0,
+      temPct: 0,
+      monthlyPayment: 200,
+      totalPayable: 1200,
+      totalInterest: 0,
+    });
+
+    const rounded = calcInstallmentFromTea(1000, 3, 0);
+    expect(rounded).not.toBeNull();
+    expect(rounded!.monthlyPayment).toBe(333.33);
+    expect(rounded!.totalPayable).toBe(1000);
+    expect(rounded!.totalInterest).toBe(0);
+    expect(rounded!.withInterest).toBe(false);
+
+    const custom = calcInstallmentFromTea(900, 9, 0);
+    expect(custom).not.toBeNull();
+    expect(custom!.monthlyPayment).toBe(100);
+    expect(custom!.months).toBe(9);
+  });
+
+  it('calculates French-amortization installments from TEA', () => {
+    const plan = calcInstallmentFromTea(1200, 12, 40);
+    expect(plan).not.toBeNull();
+    expect(plan!.withInterest).toBe(true);
+    expect(plan!.teaPct).toBe(40);
+    expect(plan!.temPct).toBeCloseTo(2.84, 2);
+    expect(plan!.monthlyPayment).toBe(119.43);
+    expect(plan!.totalPayable).toBe(1433.16);
+    expect(plan!.totalInterest).toBe(233.16);
+
+    const highTea = calcInstallmentFromTea(2000, 6, 60);
+    expect(highTea).not.toBeNull();
+    expect(highTea!.totalInterest).toBeGreaterThan(0);
+    expect(highTea!.totalPayable).toBe(round2(highTea!.monthlyPayment * 6));
+    expect(highTea!.totalInterest).toBe(round2(highTea!.totalPayable - 2000));
+  });
+
+  it('solves implied TEA from total payable and handles total <= principal', () => {
+    const solved = calcInstallmentFromTotal(1200, 12, 1433.16);
+    expect(solved).not.toBeNull();
+    expect(solved!.withInterest).toBe(true);
+    expect(solved!.monthlyPayment).toBe(119.43);
+    expect(solved!.totalInterest).toBe(233.16);
+    expect(Math.abs(solved!.teaPct - 40)).toBeLessThanOrEqual(0.1);
+
+    const noInt = calcInstallmentFromTotal(1000, 6, 950);
+    expect(noInt).toEqual({
+      principal: 1000,
+      months: 6,
+      withInterest: false,
+      teaPct: 0,
+      temPct: 0,
+      monthlyPayment: 166.67,
+      totalPayable: 1000,
+      totalInterest: 0,
+    });
+  });
+
+  it('returns null for invalid installment inputs', () => {
+    expect(calcInstallmentFromTea(1000, 1, 0)).toBeNull();
+    expect(calcInstallmentFromTea(1000, 3.5, 20)).toBeNull();
+    expect(calcInstallmentFromTea(0, 6, 20)).toBeNull();
+    expect(calcInstallmentFromTotal(0, 6, 100)).toBeNull();
+    expect(calcInstallmentFromTotal(1000, 1, 1200)).toBeNull();
+  });
+
+  it('formats installment numbers, labels, upcoming notes, ID dedupe, and duplicates', () => {
+    const noIntFixed = {
+      id: 'i1',
+      name: 'Laptop',
+      amount: 200,
+      dueDay: 15,
+      category: 'compras',
+      method: 'credito',
+      termMonths: 6,
+      startMonth: '2026-12',
+      createdMonth: '2026-12',
+      active: true,
+      installment: {
+        principal: 1200,
+        totalPayable: 1200,
+        totalInterest: 0,
+        tea: 0,
+        withInterest: false,
+      },
+    };
+    const teaFixed = {
+      ...noIntFixed,
+      id: 'i2',
+      name: 'Celular',
+      amount: 119.34,
+      installment: {
+        principal: 1200,
+        totalPayable: 1432.08,
+        totalInterest: 232.08,
+        tea: 45,
+        withInterest: true,
+      },
+    };
+    expect(calcFixedInstallmentNumber(noIntFixed, '2026-11')).toBeNull();
+    expect(calcFixedInstallmentNumber(noIntFixed, '2026-12')).toBe(1);
+    expect(calcFixedInstallmentNumber(noIntFixed, '2027-05')).toBe(6);
+    expect(calcFixedInstallmentNumber(noIntFixed, '2027-06')).toBeNull();
+    expect(formatInstallmentTag(noIntFixed, '2026-12')).toBe('Cuota 1/6 · sin int.');
+    expect(formatInstallmentTag(teaFixed, '2027-01')).toBe('Cuota 2/6 · TEA 45%');
+    expect(formatInstallmentTxDesc(noIntFixed, '2026-12')).toBe('Laptop (Cuota 1/6 · sin int.)');
+    expect(formatInstallmentTxDesc(teaFixed, '2027-01')).toBe('Celular (Cuota 2/6 · TEA 45%)');
+
+    const regularFixed = {
+      id: 'r1',
+      name: 'Internet',
+      amount: 100,
+      dueDay: 10,
+      category: 'telefono',
+      createdMonth: '2026-12',
+      active: true,
+    };
+    expect(formatInstallmentTxDesc(regularFixed, '2026-12')).toBe('Internet');
+
+    const state = createEmptyState();
+    state.fixedExpenses = [noIntFixed, teaFixed, regularFixed];
+    state.transactions = [
+      { id: 'tx1', date: '2026-12-15', type: 'out', amount: 200, category: 'compras', fixedId: 'i1' },
+    ];
+    const upcoming = getUpcomingItems(state, new Date(2026, 11, 1), new Date(2026, 11, 5));
+    expect(upcoming.map((u) => u.id)).toEqual(['r1', 'i2']);
+    expect(upcoming.find((u) => u.id === 'i2')?.note).toBe('Cuota 1/6 · TEA 45%');
+    expect(upcoming.find((u) => u.id === 'r1')?.note).toBeNull();
+
+    // ID dedupe in normalizeState preserves distinct IDs with same name
+    const dupA = { id: 'c1', name: 'Celular', amount: 150, dueDay: 20, category: 'telefono', createdMonth: '2026-12', active: true };
+    const dupB = { id: 'c2', name: 'celular', amount: 150, dueDay: 20, category: 'telefono', createdMonth: '2026-12', active: true };
+    const normalized = normalizeState({ fixedExpenses: [dupA, dupA, dupB, regularFixed] });
+    expect(normalized.fixedExpenses.map((f) => f.id)).toEqual(['c1', 'c2', 'r1']);
+
+    const dups = getDuplicateFixedIds(normalized.fixedExpenses);
+    expect([...dups].sort()).toEqual(['c1', 'c2']);
   });
 });

@@ -120,6 +120,43 @@ export function InicioView({
   const shownUpcoming = upcoming.slice(0, 5);
   const restUpcoming = upcoming.length - shownUpcoming.length;
 
+  const renderUpcomingRow = (item: (typeof upcoming)[number]) => {
+    const cat =
+      item.kind === 'fixed' && item.category ? getCat(item.category) : { icon: '🤝', color: '#3471A6' };
+    return (
+      <div key={`${item.kind}-${item.id}`} className="up-row">
+        <div className="cat-icon" style={{ background: `${cat.color}1e` }}>
+          {cat.icon}
+        </div>
+        <div className="mov-info">
+          <div className="mov-desc">{item.name}</div>
+          <div className="mov-meta">
+            <span>Vence {item.dueLabel}</span>
+            {item.note && <span className="tag fixed">{item.note}</span>}
+            {item.status.label && (
+              <span className={`tag ${item.status.level === 'overdue' ? 'overdue' : 'soon'}`}>
+                {item.status.label}
+              </span>
+            )}
+          </div>
+        </div>
+        <div className="up-right">
+          <div className="mov-amt">
+            <AmountDisplay value={item.amount} />
+          </div>
+          <button
+            type="button"
+            className="up-pay-btn"
+            disabled={busy}
+            onClick={() => (item.kind === 'fixed' ? onPayFixed(item.id) : onPayDebt(item.id))}
+          >
+            Pagar
+          </button>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div>
       {/* Fila superior Bento: Hero oscuro #141D18 + Estado/Ritmo */}
@@ -358,7 +395,7 @@ export function InicioView({
             </section>
           )}
 
-          <section className="card" style={isMonthEmpty ? { gridColumn: '1 / -1' } : undefined}>
+          <section className={`card ${isMonthEmpty ? 'card-full' : ''}`}>
             <div className="card-head">
               <div className="card-title">Próximos vencimientos</div>
               <button type="button" className="card-link" onClick={() => onNavigate('cuentas')}>
@@ -375,42 +412,7 @@ export function InicioView({
                   <span>Pendiente ({upcoming.length})</span>
                   <strong className="num">S/ {fmt(totalUpcoming)}</strong>
                 </div>
-                {shownUpcoming.map((item) => {
-                  const cat = item.kind === 'fixed' && item.category ? getCat(item.category) : { icon: '🤝', color: '#3471A6' };
-                  return (
-                    <div key={`${item.kind}-${item.id}`} className="up-row">
-                      <div className="cat-icon" style={{ background: `${cat.color}1e` }}>
-                        {cat.icon}
-                      </div>
-                      <div className="mov-info">
-                        <div className="mov-desc">{item.name}</div>
-                        <div className="mov-meta">
-                          <span>Vence {item.dueLabel}</span>
-                          {item.status.label && (
-                            <span className={`tag ${item.status.level === 'overdue' ? 'overdue' : 'soon'}`}>
-                              {item.status.label}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      <div className="up-right">
-                        <div className="mov-amt">
-                          <AmountDisplay value={item.amount} />
-                        </div>
-                        <button
-                          type="button"
-                          className="up-pay-btn"
-                          disabled={busy}
-                          onClick={() =>
-                            item.kind === 'fixed' ? onPayFixed(item.id) : onPayDebt(item.id)
-                          }
-                        >
-                          Pagar
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
+                {shownUpcoming.map(renderUpcomingRow)}
                 {restUpcoming > 0 && (
                   <div className="up-more">
                     <button type="button" className="card-link" onClick={() => onNavigate('cuentas')}>
@@ -433,54 +435,30 @@ export function InicioView({
               Ver todos <ArrowRight size={13} />
             </button>
           </div>
-          {shownUpcoming.map((item) => {
-            const cat = item.kind === 'fixed' && item.category ? getCat(item.category) : { icon: '🤝', color: '#3471A6' };
-            return (
-              <div key={`${item.kind}-${item.id}`} className="up-row">
-                <div className="cat-icon" style={{ background: `${cat.color}1e` }}>{cat.icon}</div>
-                <div className="mov-info">
-                  <div className="mov-desc">{item.name}</div>
-                  <div className="mov-meta">
-                    <span>Vence {item.dueLabel}</span>
-                    {item.status.label && (
-                      <span className={`tag ${item.status.level === 'overdue' ? 'overdue' : 'soon'}`}>
-                        {item.status.label}
-                      </span>
-                    )}
-                  </div>
-                </div>
-                <div className="up-right">
-                  <div className="mov-amt"><AmountDisplay value={item.amount} /></div>
-                  <button
-                    type="button"
-                    className="up-pay-btn"
-                    disabled={busy}
-                    onClick={() => (item.kind === 'fixed' ? onPayFixed(item.id) : onPayDebt(item.id))}
-                  >
-                    Pagar
-                  </button>
-                </div>
-              </div>
-            );
-          })}
+          {shownUpcoming.map(renderUpcomingRow)}
         </section>
       )}
 
-      {/* Flujo 6 meses + Últimos movimientos */}
+      {/* Flujo 6 meses (ancho completo) + Últimos movimientos */}
       {!isFirstRun && (
-        <div className="bento bento-two">
-          <section className="card">
+        <div className="bento">
+          <section className="card card-full">
             <div className="card-head">
               <div className="card-title">Ingresos vs egresos</div>
               <button type="button" className="card-link" onClick={() => onNavigate('analisis')}>
                 Ver análisis <ArrowRight size={13} />
               </button>
             </div>
-            <CashflowBars labels={cashflow.labels} incomes={cashflow.incomes} expenses={cashflow.expenses} />
+            <CashflowBars
+              labels={cashflow.labels}
+              incomes={cashflow.incomes}
+              expenses={cashflow.expenses}
+              wide
+            />
           </section>
 
           {monthTx.length > 0 && (
-            <section className="card">
+            <section className="card card-full">
               <div className="card-head">
                 <div className="card-title">Últimos movimientos</div>
                 <button type="button" className="card-link" onClick={() => onNavigate('movimientos')}>

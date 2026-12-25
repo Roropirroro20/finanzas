@@ -106,7 +106,7 @@ export function FixedModal({
         <input
           id="fixedName"
           type="text"
-          maxLength={40}
+          maxLength={80}
           placeholder="Ej: Netflix, Teléfono, Alquiler"
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -164,6 +164,10 @@ export function FixedModal({
           <option value="18">18 meses</option>
           <option value="24">24 meses</option>
           <option value="36">36 meses</option>
+          {editing?.termMonths &&
+            ![3, 6, 12, 18, 24, 36].includes(editing.termMonths) && (
+              <option value={String(editing.termMonths)}>{editing.termMonths} meses</option>
+            )}
         </select>
         <div className="field-hint">
           Si eliges un plazo, el gasto dejará de mostrarse en meses posteriores pero conserva su historial.

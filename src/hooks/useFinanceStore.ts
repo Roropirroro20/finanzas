@@ -9,6 +9,7 @@ import {
   signOutUser,
 } from '../lib/firebase';
 import {
+  formatInstallmentTxDesc,
   getFxRate,
   migrateCreatedMonth,
   normalizeState,
@@ -38,6 +39,22 @@ export interface MovementInput {
   method: string;
   description: string;
   date: string;
+}
+
+export interface InstallmentPurchaseInput {
+  description: string;
+  principal: number;
+  monthlyAmount: number;
+  totalPayable: number;
+  totalInterest: number;
+  termMonths: number;
+  withInterest: boolean;
+  tea: number | null;
+  currency: Currency;
+  category: string;
+  method: string;
+  date: string; // YYYY-MM-DD
+  registerFirstNow: boolean;
 }
 
 export interface CardPayInput {
@@ -277,6 +294,70 @@ export function useFinanceStore(notify: (msg: string, tone?: 'default' | 'ok' | 
     [mutateWithLock]
   );
 
+  const saveInstallmentPurchase = useCallback(
+    async (input: InstallmentPurchaseInput, fallbackMonth: Date) => {
+      return mutateWithLock((curr) => {
+        const fx = getFxRate(curr);
+        const date = input.date || dateStrForMonth(fallbackMonth);
+        const startMonth = date.slice(0, 7);
+        const dueDay = parseInt(date.split('-')[2], 10);
+        const isUsd = input.currency === 'USD';
+        const origAmount = isUsd ? round2(input.monthlyAmount) : null;
+        const rate = isUsd ? fx : null;
+        const penMonthly = isUsd ? round2(input.monthlyAmount * fx) : round2(input.monthlyAmount);
+
+        const fixedItem: FixedExpense = {
+          id: uid(),
+          name: input.description.trim(),
+          amount: penMonthly,
+          dueDay: Number.isInteger(dueDay) && dueDay >= 1 && dueDay <= 31 ? dueDay : null,
+          category: input.category,
+          method: input.method,
+          currency: input.currency,
+          origAmount,
+          fxRate: rate,
+          termMonths: input.termMonths,
+          startMonth,
+          createdMonth: startMonth,
+          active: true,
+          installment: {
+            principal: round2(input.principal),
+            totalPayable: round2(input.totalPayable),
+            totalInterest: round2(input.totalInterest),
+            tea: input.withInterest && input.tea !== null ? round2(input.tea) : 0,
+            withInterest: input.withInterest,
+          },
+        };
+
+        const fixedExpenses = [...curr.fixedExpenses, fixedItem];
+        if (!input.registerFirstNow) {
+          return { ...curr, fixedExpenses };
+        }
+
+        const firstTx: Transaction = {
+          id: uid(),
+          amount: penMonthly,
+          type: 'out',
+          category: input.category,
+          date,
+          description: formatInstallmentTxDesc(fixedItem, startMonth),
+          method: input.method,
+          currency: input.currency,
+          origAmount,
+          fxRate: rate,
+          fixedId: fixedItem.id,
+          createdAt: Date.now(),
+        };
+        return {
+          ...curr,
+          fixedExpenses,
+          transactions: [...curr.transactions, firstTx],
+        };
+      }, input.registerFirstNow ? `Compra en ${input.termMonths} cuotas guardada · 1.ª cuota registrada` : `Compra en ${input.termMonths} cuotas guardada en Próximos vencimientos`);
+    },
+    [mutateWithLock]
+  );
+
   const saveCardPayment = useCallback(
     async (input: CardPayInput, fallbackMonth: Date) => {
       return mutateWithLock((curr) => {
@@ -438,7 +519,7 @@ export function useFinanceStore(notify: (msg: string, tone?: 'default' | 'ok' | 
           type: 'out',
           category: f.category,
           date: dateStrForMonth(monthDate, f.dueDay ?? null),
-          description: f.name,
+          description: formatInstallmentTxDesc(f, mk),
           method: f.method || 'efectivo',
           currency: f.currency ?? 'PEN',
           origAmount: f.origAmount ?? null,
@@ -764,6 +845,7 @@ export function useFinanceStore(notify: (msg: string, tone?: 'default' | 'ok' | 
     busy,
     saveMovement,
     deleteMovement,
+    saveInstallmentPurchase,
     saveCardPayment,
     saveFixed,
     deleteFixed,
