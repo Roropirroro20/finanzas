@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
 import { LayoutGrid, List, Target, MoreHorizontal } from 'lucide-react';
+import { SPRING_SNAPPY } from '../../lib/motion';
 import type { ViewId } from '../../types/finance';
 
 interface MobileTabBarProps {
@@ -34,7 +35,7 @@ export function MobileTabBar({ activeView, onSelect, onOpenMore }: MobileTabBarP
               <motion.span
                 layoutId="tab-active-line"
                 className="tab-active-line"
-                transition={{ type: 'spring', stiffness: 460, damping: 36 }}
+                transition={SPRING_SNAPPY}
               />
             )}
             <Icon size={18} strokeWidth={1.85} />

@@ -1,51 +1,160 @@
-:root {
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
+
   /* Superficies y bordes hairline */
   --bg: #F4F5F2;
   --surface: #FFFFFF;
   --surface-2: #ECEFE9;
+  --surface-3: #E3E7E0;
   --surface-hover: #FAFBF9;
+
+  --sidebar-bg: #141D18;
   --dark: #141D18;
   --dark-2: #1D2822;
   --dark-line: rgba(255, 255, 255, 0.09);
-  --dark-muted: #8FA69A;
+  --dark-muted: #9AB0A4;
   --dark-ink: #F4F6F3;
 
-  /* Tintas */
+  --hero-bg: #141D18;
+  --hero-border: rgba(255, 255, 255, 0.09);
+
+  /* Controles sólidos invertidos */
+  --accent-solid: #141D18;
+  --accent-solid-hover: #213027;
+  --accent-solid-ink: #FFFFFF;
+
+  /* Tintas (WCAG AA sobre --surface / --bg) */
   --ink: #141D18;
-  --ink-2: #4A554E;
-  --muted: #7C8780;
+  --ink-2: #46524A;
+  --muted: #67726B;
   --line: #E2E6E0;
   --line-2: #ECEFE9;
+  --line-strong: #CBD2C9;
+
+  /* Capas translúcidas */
+  --topbar-bg: rgba(244, 245, 242, 0.86);
+  --tabbar-bg: rgba(255, 255, 255, 0.92);
+  --backdrop: rgba(20, 29, 24, 0.48);
 
   /* Acentos funcionales */
   --green: #0F7A56;
+  --green-btn: #0F7A56;
+  --green-btn-hover: #0A5A3F;
   --green-soft: #E3F1EB;
+  --green-soft-hover: #D2E8DE;
   --green-ink: #0A5A3F;
   --green-light: #64CFA6;
 
   --clay: #C24D30;
   --clay-soft: #F8E8E3;
+  --clay-ink: #8D3219;
   --clay-light: #F09B84;
 
-  --amber: #B47F22;
+  --amber: #A6731A;
   --amber-soft: #F6ECD6;
+  --amber-ink: #7A540E;
 
-  --indigo: #5E54A4;
-  --indigo-soft: #ECEAF7;
+  --indigo: #4F5DA3;
+  --indigo-soft: #EAEDF8;
+  --indigo-soft-hover: #DDE2F3;
 
-  --blue: #3471A6;
+  --blue: #2F6B9E;
   --blue-soft: #E6EFF7;
+
+  /* Switches, spotlight y skeletons */
+  --switch-off: #D6DDD3;
+  --spotlight: rgba(15, 122, 86, 0.055);
+  --spotlight-dark: rgba(100, 207, 166, 0.12);
+  --skeleton-base: #E8ECE6;
+  --skeleton-shine: #F4F6F3;
 
   /* Radios y layout */
   --radius-sm: 10px;
   --radius: 16px;
   --radius-lg: 20px;
   --shadow-xs: 0 1px 2px rgba(20, 29, 24, 0.035);
-  --shadow-pop: 0 14px 36px rgba(20, 29, 24, 0.14);
-  --sidebar-w: 240px;
+  --shadow-sm: 0 4px 12px rgba(20, 29, 24, 0.055);
+  --shadow-pop: 0 18px 42px rgba(20, 29, 24, 0.16);
+  --sidebar-w: 244px;
 
   /* Tipografías */
   --font-display: 'Bricolage Grotesque', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Superficies forest-charcoal por capas */
+  --bg: #0C100E;
+  --surface: #131916;
+  --surface-2: #1A221E;
+  --surface-3: #232D28;
+  --surface-hover: #18201C;
+
+  --sidebar-bg: #0A0E0C;
+  --dark: #0F1613;
+  --dark-2: #18221D;
+  --dark-line: rgba(255, 255, 255, 0.08);
+  --dark-muted: #93A79B;
+  --dark-ink: #F1F5F2;
+
+  --hero-bg: #15211B;
+  --hero-border: rgba(100, 207, 166, 0.18);
+
+  /* Controles sólidos invertidos (alto contraste en dark) */
+  --accent-solid: #EDF2EE;
+  --accent-solid-hover: #FFFFFF;
+  --accent-solid-ink: #0D1310;
+
+  /* Tintas (WCAG AA garantizado >= 4.5:1) */
+  --ink: #F1F5F2;
+  --ink-2: #B8C5BD;
+  --muted: #88988E;
+  --line: #222C26;
+  --line-2: #1C2520;
+  --line-strong: #324038;
+
+  /* Capas translúcidas */
+  --topbar-bg: rgba(12, 16, 14, 0.84);
+  --tabbar-bg: rgba(19, 25, 22, 0.92);
+  --backdrop: rgba(4, 7, 6, 0.72);
+
+  /* Acentos funcionales (sin púrpura sobre oscuro) */
+  --green: #22B57D;
+  --green-btn: #147F57;
+  --green-btn-hover: #189365;
+  --green-soft: rgba(34, 181, 125, 0.15);
+  --green-soft-hover: rgba(34, 181, 125, 0.24);
+  --green-ink: #64CFA6;
+  --green-light: #6CE0B3;
+
+  --clay: #EA7A5E;
+  --clay-soft: rgba(234, 122, 94, 0.15);
+  --clay-ink: #F4A590;
+  --clay-light: #F3A18B;
+
+  --amber: #E5B14B;
+  --amber-soft: rgba(229, 177, 75, 0.15);
+  --amber-ink: #F3CC7A;
+
+  --indigo: #8BA8EC;
+  --indigo-soft: rgba(139, 168, 236, 0.15);
+  --indigo-soft-hover: rgba(139, 168, 236, 0.24);
+
+  --blue: #6CB0E8;
+  --blue-soft: rgba(108, 176, 232, 0.15);
+
+  /* Switches, spotlight y skeletons */
+  --switch-off: #2E3A33;
+  --spotlight: rgba(100, 207, 166, 0.08);
+  --spotlight-dark: rgba(108, 224, 179, 0.11);
+  --skeleton-base: #1A221E;
+  --skeleton-shine: #25302A;
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-sm: 0 6px 18px rgba(0, 0, 0, 0.34);
+  --shadow-pop: 0 22px 54px rgba(0, 0, 0, 0.52);
 }

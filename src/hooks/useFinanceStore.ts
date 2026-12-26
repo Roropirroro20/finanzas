@@ -95,8 +95,17 @@ export interface SpecificGoalInput {
   currency: Currency;
 }
 
+function isDevDemoMode(): boolean {
+  if (!import.meta.env.DEV) return false;
+  if (typeof window === 'undefined') return false;
+  return new URLSearchParams(window.location.search).get('preview') === 'demo';
+}
+
 export function useFinanceStore(notify: (msg: string, tone?: 'default' | 'ok' | 'warn' | 'bad') => void) {
-  const [authReady, setAuthReady] = useState(!isFirebaseConfigured);
+  const [authReady, setAuthReady] = useState(!isFirebaseConfigured && !isDevDemoMode());
+  const [loadingData, setLoadingData] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [syncEpoch, setSyncEpoch] = useState(0);
   const [user, setUser] = useState<User | null>(null);
   const [state, setState] = useState<FinanceState>(() => createEmptyState());
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('ok');
@@ -109,9 +118,19 @@ export function useFinanceStore(notify: (msg: string, tone?: 'default' | 'ok' | 
   const lastHashRef = useRef('');
   const renderedOnceRef = useRef(false);
   const busyLockRef = useRef(false);
+  const devDemoRef = useRef(false);
+
+  const retrySync = useCallback(() => {
+    setError(null);
+    setSyncEpoch((n) => n + 1);
+  }, []);
 
   const persist = useCallback(
     async (next: FinanceState): Promise<boolean> => {
+      if (import.meta.env.DEV && devDemoRef.current) {
+        setSyncStatus('ok');
+        return true;
+      }
       const currentUser = userRef.current;
       if (!currentUser) return false;
       setSyncStatus('syncing');
@@ -125,11 +144,13 @@ export function useFinanceStore(notify: (msg: string, tone?: 'default' | 'ok' | 
           settings: next.settings,
           updatedAt: serverTimestamp(),
         });
+        setError(null);
         setSyncStatus('ok');
         return true;
       } catch (err) {
         console.error('Error al guardar en Firestore:', err);
         setSyncStatus('offline');
+        setError('Tus cambios se conservan en pantalla, pero falló la sincronización con la nube.');
         notify('Error al guardar', 'bad');
         return false;
       }
@@ -167,6 +188,30 @@ export function useFinanceStore(notify: (msg: string, tone?: 'default' | 'ok' | 
   );
 
   useEffect(() => {
+    if (import.meta.env.DEV && isDevDemoMode()) {
+      devDemoRef.current = true;
+      let cancelled = false;
+      void import('../lib/devPreview').then(({ getDevPreviewFixture }) => {
+        if (cancelled) return;
+        const fixture = getDevPreviewFixture();
+        const mockUser = fixture.user as unknown as User;
+        userRef.current = mockUser;
+        setUser(mockUser);
+        const normalized = normalizeState(fixture.state);
+        stateRef.current = normalized;
+        lastHashRef.current = JSON.stringify(normalized);
+        renderedOnceRef.current = true;
+        setState(normalized);
+        setLoadingData(false);
+        setError(null);
+        setSyncStatus('ok');
+        setAuthReady(true);
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
+
     if (!isFirebaseConfigured || !auth) return;
     getRedirectResult(auth).catch((e) => console.warn(e));
 
@@ -180,16 +225,21 @@ export function useFinanceStore(notify: (msg: string, tone?: 'default' | 'ok' | 
       userRef.current = u;
       lastHashRef.current = '';
       renderedOnceRef.current = false;
+      setError(null);
 
       if (!u) {
         const empty = createEmptyState();
         stateRef.current = empty;
         setState(empty);
+        setLoadingData(false);
         setSyncStatus('ok');
         setAuthReady(true);
         return;
       }
 
+      // Mostrar shell + skeleton inmediatamente mientras llega el primer snapshot
+      setAuthReady(true);
+      setLoadingData(true);
       setSyncStatus('syncing');
       unsubDoc = onSnapshot(
         getUserFinancesDocRef(u.uid),
@@ -201,7 +251,8 @@ export function useFinanceStore(notify: (msg: string, tone?: 'default' | 'ok' | 
           loaded = migrated.state;
 
           setSyncStatus(snap.metadata?.hasPendingWrites ? 'syncing' : 'ok');
-          setAuthReady(true);
+          setLoadingData(false);
+          setError(null);
 
           if (migrated.changed) {
             stateRef.current = loaded;
@@ -220,7 +271,8 @@ export function useFinanceStore(notify: (msg: string, tone?: 'default' | 'ok' | 
         (err) => {
           console.error('Error en suscripción Firestore:', err);
           setSyncStatus('offline');
-          setAuthReady(true);
+          setLoadingData(false);
+          setError('Verifica tu conexión a internet o los permisos de Firestore e inténtalo nuevamente.');
           notify('Error de conexión con Firestore', 'bad');
         }
       );
@@ -230,7 +282,7 @@ export function useFinanceStore(notify: (msg: string, tone?: 'default' | 'ok' | 
       unsubAuth();
       if (unsubDoc) unsubDoc();
     };
-  }, [persist, notify]);
+  }, [persist, notify, syncEpoch]);
 
   const saveMovement = useCallback(
     async (input: MovementInput, fallbackMonth: Date) => {
@@ -839,6 +891,9 @@ export function useFinanceStore(notify: (msg: string, tone?: 'default' | 'ok' | 
 
   return {
     authReady,
+    loadingData,
+    error,
+    retrySync,
     user,
     state,
     syncStatus,

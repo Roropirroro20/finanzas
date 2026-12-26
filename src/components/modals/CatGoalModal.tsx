@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { CATEGORIES_OUT, getCat } from '../../lib/constants';
 import { spentInCatMonth } from '../../lib/calculations';
 import { addMonthsKey, monthKey } from '../../lib/dates';
-import { fmt } from '../../lib/format';
+import { useAppPreferences } from '../../contexts/AppPreferencesContext';
 import { ModalSheet } from '../ui/ModalSheet';
 import type { MonthlyGoal, Transaction } from '../../types/finance';
 
@@ -27,6 +27,7 @@ export function CatGoalModal({
   onSave,
   onNotify,
 }: CatGoalModalProps) {
+  const { fmtCurrency } = useAppPreferences();
   const [category, setCategory] = useState('comida');
   const [limit, setLimit] = useState('');
 
@@ -92,7 +93,7 @@ export function CatGoalModal({
         />
         {lastMonthSpent > 0 && (
           <div className="field-hint">
-            El mes pasado gastaste <strong className="num">S/ {fmt(lastMonthSpent)}</strong> en{' '}
+            El mes pasado gastaste <strong className="num">{fmtCurrency(lastMonthSpent)}</strong> en{' '}
             {getCat(category).name}.
           </div>
         )}

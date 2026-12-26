@@ -6,9 +6,11 @@ import {
   Target,
   Repeat2,
   LineChart,
+  Search,
   Settings,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
+import { SPRING_SNAPPY } from '../../lib/motion';
 import type { ViewId } from '../../types/finance';
 
 export const NAV_ITEMS: Array<{ id: ViewId; label: string; icon: typeof LayoutGrid }> = [
@@ -23,10 +25,11 @@ export const NAV_ITEMS: Array<{ id: ViewId; label: string; icon: typeof LayoutGr
 interface SidebarProps {
   activeView: ViewId;
   onSelect: (view: ViewId) => void;
+  onOpenCommandPalette: () => void;
   user: User;
 }
 
-export function Sidebar({ activeView, onSelect, user }: SidebarProps) {
+export function Sidebar({ activeView, onSelect, onOpenCommandPalette, user }: SidebarProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const name = user.displayName || 'Usuario';
   const email = user.email || '';
@@ -54,7 +57,7 @@ export function Sidebar({ activeView, onSelect, user }: SidebarProps) {
                 <motion.span
                   layoutId="sb-active-bg"
                   className="sb-active-bg"
-                  transition={{ type: 'spring', stiffness: 460, damping: 36 }}
+                  transition={SPRING_SNAPPY}
                 />
               )}
               <Icon size={17} strokeWidth={1.85} />
@@ -63,6 +66,11 @@ export function Sidebar({ activeView, onSelect, user }: SidebarProps) {
           );
         })}
       </nav>
+      <button type="button" className="sb-cmdk" onClick={onOpenCommandPalette}>
+        <Search size={14} strokeWidth={2} />
+        <span>Comandos...</span>
+        <kbd>⌘K</kbd>
+      </button>
       <button type="button" className="sb-user" onClick={() => onSelect('ajustes')}>
         <div className="avatar">
           {user.photoURL && !imgFailed ? (

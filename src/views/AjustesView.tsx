@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Download, LogOut, Trash2 } from 'lucide-react';
+import { Download, FileText, LogOut, Trash2 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import { exportTransactionsCSV, numVal, round2 } from '../lib/format';
-import type { FinanceSettings, FinanceState } from '../types/finance';
+import { useAppPreferences } from '../contexts/AppPreferencesContext';
+import { SegmentedControl } from '../components/ui/SegmentedControl';
+import type { FinanceSettings, FinanceState, ThemePreference } from '../types/finance';
 
 interface AjustesViewProps {
   user: User;
   state: FinanceState;
   onUpdateSettings: (patch: Partial<FinanceSettings>, message?: string) => Promise<boolean>;
+  onExportPdf: () => void;
   onResetAll: () => Promise<boolean>;
   onSignOut: () => Promise<void>;
   onNotify: (msg: string, tone?: 'default' | 'ok' | 'warn' | 'bad') => void;
@@ -17,10 +20,12 @@ export function AjustesView({
   user,
   state,
   onUpdateSettings,
+  onExportPdf,
   onResetAll,
   onSignOut,
   onNotify,
 }: AjustesViewProps) {
+  const { theme, setTheme, privacyMode, togglePrivacyMode } = useAppPreferences();
   const [imgFailed, setImgFailed] = useState(false);
   const [sueldo, setSueldo] = useState(String(state.settings.sueldo || 1025));
   const [opening, setOpening] = useState(String(numVal(state.settings.openingBalance)));
@@ -124,6 +129,49 @@ export function AjustesView({
       </section>
 
       <section className="card sec-block">
+        <div className="card-title" style={{ marginBottom: 12 }}>Apariencia y privacidad</div>
+
+        <div className="setting-row">
+          <div>
+            <div className="setting-lbl">Tema de la interfaz</div>
+            <div className="setting-desc">Elige entre claro editorial, oscuro editorial o automático del sistema.</div>
+          </div>
+          <div className="setting-input-wrap">
+            <SegmentedControl<ThemePreference>
+              layoutId="settings-theme-seg"
+              value={theme}
+              onChange={(val) => {
+                setTheme(val);
+                onNotify(`Tema: ${val === 'light' ? 'Claro' : val === 'dark' ? 'Oscuro' : 'Sistema'}`, 'default');
+              }}
+              options={[
+                { value: 'light', label: 'Claro' },
+                { value: 'dark', label: 'Oscuro' },
+                { value: 'system', label: 'Sistema' },
+              ]}
+            />
+          </div>
+        </div>
+
+        <div className="setting-row">
+          <div>
+            <div className="setting-lbl">Modo privacidad</div>
+            <div className="setting-desc">Oculta todos los montos (S/ ••••) en tarjetas, listas, gráficos y reportes.</div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={privacyMode}
+            aria-label="Activar modo privacidad"
+            className={`switch-pill ${privacyMode ? 'on' : ''}`}
+            onClick={togglePrivacyMode}
+          >
+            <span className="switch-thumb" />
+          </button>
+        </div>
+      </section>
+
+      <section className="card sec-block">
         <div className="card-title" style={{ marginBottom: 12 }}>Parámetros financieros</div>
 
         <div className="setting-row">
@@ -134,7 +182,7 @@ export function AjustesView({
           <div className="setting-input-wrap">
             <span className="num" style={{ color: 'var(--muted)' }}>S/</span>
             <input
-              type="number"
+              type={privacyMode ? 'password' : 'number'}
               className="setting-input"
               min="0"
               step="50"
@@ -157,7 +205,7 @@ export function AjustesView({
           <div className="setting-input-wrap">
             <span className="num" style={{ color: 'var(--muted)' }}>S/</span>
             <input
-              type="number"
+              type={privacyMode ? 'password' : 'number'}
               className="setting-input"
               step="0.01"
               inputMode="decimal"
@@ -217,6 +265,17 @@ export function AjustesView({
 
       <section className="card sec-block">
         <div className="card-title" style={{ marginBottom: 12 }}>Datos</div>
+
+        <div className="setting-row" style={{ cursor: 'pointer' }} onClick={onExportPdf}>
+          <div>
+            <div className="setting-lbl">Exportar reporte mensual (PDF)</div>
+            <div className="setting-desc">Genera una vista A4 editorial del mes actual lista para guardar como PDF.</div>
+          </div>
+          <button type="button" className="btn secondary inline" onClick={(e) => { e.stopPropagation(); onExportPdf(); }}>
+            <FileText size={14} /> Imprimir / PDF
+          </button>
+        </div>
+
         <div className="setting-row" style={{ cursor: 'pointer' }} onClick={handleExport}>
           <div>
             <div className="setting-lbl">Exportar a CSV</div>
@@ -229,7 +288,7 @@ export function AjustesView({
 
         <div className="setting-row">
           <div>
-            <div className="setting-lbl" style={{ color: 'var(--clay)' }}>Borrar todos los datos</div>
+            <div className="setting-lbl" style={{ color: 'var(--clay-ink)' }}>Borrar todos los datos</div>
             <div className="setting-desc">Acción irreversible en tu cuenta de Firestore.</div>
           </div>
           <button type="button" className="btn danger inline" onClick={handleReset}>

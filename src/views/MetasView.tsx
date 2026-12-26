@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Copy, Plus } from 'lucide-react';
+import { Copy, PiggyBank, Plus, Target } from 'lucide-react';
 import {
   calcCategoryGoalPacing,
   getMonthTx,
@@ -9,8 +9,11 @@ import {
 } from '../lib/calculations';
 import { getCat } from '../lib/constants';
 import { monthKey } from '../lib/dates';
-import { fmt, numVal, round2 } from '../lib/format';
+import { numVal, round2 } from '../lib/format';
+import { useAppPreferences } from '../contexts/AppPreferencesContext';
 import { AmountDisplay } from '../components/ui/AmountDisplay';
+import { EmptyState } from '../components/ui/EmptyState';
+import { SpotlightCard } from '../components/ui/SpotlightCard';
 import type { FinanceState, MonthlyGoal, SpecificGoal, ViewId } from '../types/finance';
 
 interface MetasViewProps {
@@ -42,6 +45,7 @@ export function MetasView({
   onAdjustSpecificGoal,
   onDeleteSpecificGoal,
 }: MetasViewProps) {
+  const { fmtCurrency, privacyMode } = useAppPreferences();
   const mKey = monthKey(monthDate);
   const catGoals = useMemo(
     () => state.monthlyGoals.filter((g) => g.month === mKey),
@@ -92,7 +96,7 @@ export function MetasView({
         {copyable.length > 0 && (
           <div className="copy-goals-bar">
             <span>
-              Tienes <strong>{copyable.length}</strong>{' '}
+              Tienes <strong className="num">{copyable.length}</strong>{' '}
               {copyable.length === 1 ? 'meta del mes pasado' : 'metas del mes pasado'} sin copiar a este mes.
             </span>
             <button
@@ -107,10 +111,15 @@ export function MetasView({
         )}
 
         {catGoals.length === 0 ? (
-          <div className="card empty">
-            <div className="empty-text">
-              Sin metas de gasto en este mes. Fija límites por categoría para ver tu ritmo diario.
-            </div>
+          <div className="card">
+            <EmptyState
+              icon={Target}
+              title="Sin metas de gasto este mes"
+              description="Fija límites por categoría para visualizar tu ritmo diario y evitar excesos."
+              actionLabel="+ Crear primera meta"
+              actionVariant="green"
+              onAction={onNewCatGoal}
+            />
           </div>
         ) : (
           <div className="goal-grid">
@@ -125,7 +134,7 @@ export function MetasView({
                   : 'var(--green)';
 
               return (
-                <div key={g.id} className="goal-card">
+                <SpotlightCard key={g.id} className="goal-card">
                   <div className="goal-head">
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                       <div className="cat-icon" style={{ background: `${cat.color}1e` }}>
@@ -133,7 +142,7 @@ export function MetasView({
                       </div>
                       <div>
                         <div className="goal-name">{cat.name}</div>
-                        <div className="goal-target">Límite: S/ {fmt(g.limit)}</div>
+                        <div className="goal-target num">Límite: {fmtCurrency(g.limit)}</div>
                       </div>
                     </div>
                     <div className="goal-pct num" style={{ color: barColor }}>
@@ -158,7 +167,7 @@ export function MetasView({
                     <span>
                       Gastado: <span className="goal-cur"><AmountDisplay value={spent} /></span>
                     </span>
-                    <span className="num">de S/ {fmt(g.limit)}</span>
+                    <span className="num">de {fmtCurrency(g.limit)}</span>
                   </div>
 
                   {pacing.isCurrentMonth && (
@@ -166,7 +175,7 @@ export function MetasView({
                       <span>Ritmo ideal hoy: <strong className="num">{pacing.pacingPct}%</strong></span>
                       {!pacing.over && (
                         <span>
-                          Te queda: <strong className="num">S/ {fmt(pacing.dailyLeft)}/día</strong>
+                          Te queda: <strong className="num">{fmtCurrency(pacing.dailyLeft)}/día</strong>
                         </span>
                       )}
                     </div>
@@ -174,20 +183,20 @@ export function MetasView({
 
                   {pacing.over ? (
                     <div className="goal-msg bad">
-                      Te pasaste por <strong className="num">S/ {fmt(spent - g.limit)}</strong> de tu límite.
+                      Te pasaste por <strong className="num">{fmtCurrency(spent - g.limit)}</strong> de tu límite.
                     </div>
                   ) : pacing.aheadOfPace ? (
                     <div className="goal-msg warn">
                       Vas por encima del ritmo esperado del mes. Te quedan{' '}
-                      <strong className="num">S/ {fmt(pacing.remaining)}</strong>.
+                      <strong className="num">{fmtCurrency(pacing.remaining)}</strong>.
                     </div>
                   ) : pacing.nearLimit ? (
                     <div className="goal-msg warn">
-                      Cerca del límite: quedan <strong className="num">S/ {fmt(pacing.remaining)}</strong>.
+                      Cerca del límite: quedan <strong className="num">{fmtCurrency(pacing.remaining)}</strong>.
                     </div>
                   ) : (
                     <div className="goal-msg ok">
-                      Buen ritmo: te quedan <strong className="num">S/ {fmt(pacing.remaining)}</strong>.
+                      Buen ritmo: te quedan <strong className="num">{fmtCurrency(pacing.remaining)}</strong>.
                     </div>
                   )}
 
@@ -195,7 +204,7 @@ export function MetasView({
                     <button type="button" onClick={() => onEditCatGoal(g)}>Editar</button>
                     <button type="button" className="del" onClick={() => onDeleteCatGoal(g.id)}>Borrar</button>
                   </div>
-                </div>
+                </SpotlightCard>
               );
             })}
           </div>
@@ -207,15 +216,16 @@ export function MetasView({
         <div className="card-head" style={{ marginBottom: 10 }}>
           <div className="card-title">Meta general de ahorro</div>
         </div>
-        <div className="goal-card">
+        <SpotlightCard className="goal-card">
           <div className="goal-head">
             <div>
               <div className="goal-name">
-                Ahorrar {pctTarget}% {numVal(state.settings.sueldo) > 0 ? 'de tu sueldo' : 'de tus ingresos'}
+                Ahorrar <span className="num">{pctTarget}%</span>{' '}
+                {numVal(state.settings.sueldo) > 0 ? 'de tu sueldo' : 'de tus ingresos'}
               </div>
-              <div className="goal-target">{pctTarget}% de S/ {fmt(base)} al mes</div>
+              <div className="goal-target num">{pctTarget}% de {fmtCurrency(base)} al mes</div>
             </div>
-            <div className="goal-pct num" style={{ color: 'var(--green)' }}>{pg}%</div>
+            <div className="goal-pct num" style={{ color: 'var(--green-ink)' }}>{pg}%</div>
           </div>
           <div style={{ fontSize: 28, fontWeight: 500, marginTop: 10 }}>
             <AmountDisplay value={targetAmt} />
@@ -227,27 +237,27 @@ export function MetasView({
           </div>
           <div className="goal-foot">
             <span>Llevas: <span className="goal-cur"><AmountDisplay value={Math.max(0, saved)} /></span></span>
-            <span className="num">de S/ {fmt(targetAmt)}</span>
+            <span className="num">de {fmtCurrency(targetAmt)}</span>
           </div>
           {inn === 0 && out === 0 ? (
             <div className="goal-msg info">Registra ingresos y gastos para ver tu avance del mes.</div>
           ) : saved < 0 ? (
             <div className="goal-msg bad">
-              Gastaste <strong className="num">S/ {fmt(Math.abs(saved))}</strong> más de lo que ingresó este mes.
+              Gastaste <strong className="num">{fmtCurrency(Math.abs(saved))}</strong> más de lo que ingresó este mes.
             </div>
           ) : saved < targetAmt ? (
             <div className="goal-msg warn">
-              Te faltan <strong className="num">S/ {fmt(targetAmt - saved)}</strong> para cumplir la meta del mes.
+              Te faltan <strong className="num">{fmtCurrency(targetAmt - saved)}</strong> para cumplir la meta del mes.
             </div>
           ) : (
             <div className="goal-msg ok">
-              ✓ Meta cumplida este mes ({saved > targetAmt ? `+S/ ${fmt(saved - targetAmt)} extra` : 'exacta'}).
+              ✓ Meta cumplida este mes ({saved > targetAmt ? `+${fmtCurrency(saved - targetAmt)} extra` : 'exacta'}).
             </div>
           )}
           <div className="goal-actions">
             <button type="button" onClick={() => onNavigate('ajustes')}>Ajustar % en Ajustes</button>
           </div>
-        </div>
+        </SpotlightCard>
       </section>
 
       {/* Metas específicas */}
@@ -260,26 +270,32 @@ export function MetasView({
         </div>
 
         {state.goals.specific.length === 0 ? (
-          <div className="card empty">
-            <div className="empty-text">Sin metas específicas todavía. Crea una para un viaje, laptop o fondo.</div>
+          <div className="card">
+            <EmptyState
+              icon={PiggyBank}
+              title="Sin metas de ahorro"
+              description="Crea un objetivo para un fondo de emergencia, viaje o compra importante."
+              actionLabel="+ Nueva meta"
+              onAction={onNewSpecificGoal}
+            />
           </div>
         ) : (
           <div className="goal-grid">
             {state.goals.specific.map((g) => {
               const p = g.target > 0 ? Math.min(100, Math.round((g.current / g.target) * 100)) : 0;
               return (
-                <div key={g.id} className="goal-card">
+                <SpotlightCard key={g.id} className="goal-card">
                   <div className="goal-head">
                     <div>
                       <div className="goal-name">
                         {g.name}{' '}
                         {g.currency === 'USD' && g.origTarget && (
-                          <span className="tag usd">$ {fmt(g.origTarget)}</span>
+                          <span className="tag usd num">{fmtCurrency(g.origTarget, 'USD')}</span>
                         )}
                       </div>
-                      <div className="goal-target">Objetivo: S/ {fmt(g.target)}</div>
+                      <div className="goal-target num">Objetivo: {fmtCurrency(g.target)}</div>
                     </div>
-                    <div className="goal-pct num" style={{ color: 'var(--green)' }}>{p}%</div>
+                    <div className="goal-pct num" style={{ color: 'var(--green-ink)' }}>{p}%</div>
                   </div>
                   <div className="goal-bar-wrap">
                     <div className="goal-bar">
@@ -288,16 +304,20 @@ export function MetasView({
                   </div>
                   <div className="goal-foot">
                     <span>Ahorrado: <span className="goal-cur"><AmountDisplay value={g.current} /></span></span>
-                    <span className="num">faltan S/ {fmt(Math.max(0, g.target - g.current))}</span>
+                    <span className="num">faltan {fmtCurrency(Math.max(0, g.target - g.current))}</span>
                   </div>
                   <div className="goal-actions">
-                    <button type="button" disabled={busy} onClick={() => onAdjustSpecificGoal(g.id, 50)}>+ S/ 50</button>
-                    <button type="button" disabled={busy} onClick={() => onAdjustSpecificGoal(g.id, 100)}>+ S/ 100</button>
+                    <button type="button" disabled={busy} onClick={() => onAdjustSpecificGoal(g.id, 50)}>
+                      {privacyMode ? '+ Monto' : '+ S/ 50'}
+                    </button>
+                    <button type="button" disabled={busy} onClick={() => onAdjustSpecificGoal(g.id, 100)}>
+                      {privacyMode ? '+ Mayor' : '+ S/ 100'}
+                    </button>
                     <button type="button" disabled={busy} onClick={() => handleCustomAdjust(g)}>± Monto</button>
                     <button type="button" onClick={() => onEditSpecificGoal(g)}>Editar</button>
                     <button type="button" className="del" onClick={() => onDeleteSpecificGoal(g.id)}>Borrar</button>
                   </div>
-                </div>
+                </SpotlightCard>
               );
             })}
           </div>

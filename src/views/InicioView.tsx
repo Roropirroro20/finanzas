@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { ArrowRight, CreditCard } from 'lucide-react';
+import { ArrowRight, CalendarCheck2, CreditCard, PieChart } from 'lucide-react';
 import {
   calcHealthScore,
   calcMonthSummary,
@@ -11,11 +11,14 @@ import {
 } from '../lib/calculations';
 import { getCat } from '../lib/constants';
 import { formatMonthShort } from '../lib/dates';
-import { fmt, numVal } from '../lib/format';
+import { numVal } from '../lib/format';
+import { useAppPreferences } from '../contexts/AppPreferencesContext';
 import { AnimatedNumber } from '../components/ui/AnimatedNumber';
 import { AmountDisplay } from '../components/ui/AmountDisplay';
+import { EmptyState } from '../components/ui/EmptyState';
 import { MovementRow } from '../components/ui/MovementRow';
 import { OnboardingBanner } from '../components/ui/OnboardingBanner';
+import { SpotlightCard } from '../components/ui/SpotlightCard';
 import { CategoryDonut } from '../components/charts/CategoryDonut';
 import { CashflowBars } from '../components/charts/CashflowBars';
 import type { FinanceState, Transaction, ViewId } from '../types/finance';
@@ -47,6 +50,7 @@ export function InicioView({
   onPayFixed,
   onPayDebt,
 }: InicioViewProps) {
+  const { fmtCurrency } = useAppPreferences();
   const summary = useMemo(() => calcMonthSummary(state, monthDate), [state, monthDate]);
   const monthTx = useMemo(() => getMonthTx(state.transactions, monthDate), [state.transactions, monthDate]);
   const health = useMemo(() => calcHealthScore(summary), [summary]);
@@ -76,7 +80,7 @@ export function InicioView({
         ? 'var(--amber)'
         : health.tone === 'clay'
           ? 'var(--clay)'
-          : 'var(--line)';
+          : 'var(--line-strong)';
 
   const heroSub = (() => {
     if (isMonthEmpty) return 'Aún sin movimientos registrados en este mes.';
@@ -84,33 +88,33 @@ export function InicioView({
     if (summary.monthBalance >= 0) {
       return (
         <>
-          Este mes vas ahorrando <strong>{summary.savePct}%</strong> de lo que ingresó.
+          Este mes vas ahorrando <strong className="num">{summary.savePct}%</strong> de lo que ingresó.
         </>
       );
     }
     return (
       <>
-        Este mes gastaste <strong>S/ {fmt(Math.abs(summary.monthBalance))}</strong> más de lo que ingresó.
+        Este mes gastaste <strong className="num">{fmtCurrency(Math.abs(summary.monthBalance))}</strong> más de lo que ingresó.
       </>
     );
   })();
 
   const cardSub = (() => {
     if (summary.creditPaid > 0 && summary.creditPending === 0) {
-      return `✓ Pagada (S/ ${fmt(summary.creditPaid)})`;
+      return `✓ Pagada (${fmtCurrency(summary.creditPaid)})`;
     }
     if (summary.creditPaid > 0) {
-      return `de S/ ${fmt(summary.creditSpent)} · pag. S/ ${fmt(summary.creditPaid)}`;
+      return `de ${fmtCurrency(summary.creditSpent)} · pag. ${fmtCurrency(summary.creditPaid)}`;
     }
     if (summary.debitSpent > 0) {
-      return `Débito aparte: S/ ${fmt(summary.debitSpent)}`;
+      return `Débito aparte: ${fmtCurrency(summary.debitSpent)}`;
     }
     return 'consumo del mes';
   })();
 
   const debtSub = (() => {
     if (summary.debtOwe > 0 && summary.debtOwed > 0) {
-      return `Debes S/ ${fmt(summary.debtOwe)} · Te deben S/ ${fmt(summary.debtOwed)}`;
+      return `Debes ${fmtCurrency(summary.debtOwe)} · Te deben ${fmtCurrency(summary.debtOwed)}`;
     }
     if (summary.netDebt === 0) return 'al día';
     return summary.netDebt > 0 ? 'debes en neto' : 'te deben en neto';
@@ -159,9 +163,9 @@ export function InicioView({
 
   return (
     <div>
-      {/* Fila superior Bento: Hero oscuro #141D18 + Estado/Ritmo */}
+      {/* Fila superior Bento: Hero oscuro editorial + Salud / Disponible diario */}
       <div className="bento bento-top">
-        <section className="hero-card" aria-label="Balance del mes">
+        <SpotlightCard as="section" className="hero-card" aria-label="Balance del mes">
           <div className="hero-top">
             <div className="hero-lbl-row">
               <span className="hero-lbl">Balance del mes</span>
@@ -211,9 +215,9 @@ export function InicioView({
               <AmountDisplay value={summary.historicalCumulative} signed />
             </span>
           </div>
-        </section>
+        </SpotlightCard>
 
-        <section className="card status-card" aria-label="Salud financiera y disponible diario">
+        <SpotlightCard as="section" className="card status-card" aria-label="Salud financiera y disponible diario">
           <div>
             <div className="card-head" style={{ marginBottom: 12 }}>
               <div className="card-title">Salud financiera</div>
@@ -237,7 +241,7 @@ export function InicioView({
                 </svg>
                 <div className="hr-mid">
                   <div className="hr-score num">{health.score ?? '—'}</div>
-                  <div className="hr-max">/ 100</div>
+                  <div className="hr-max num">/ 100</div>
                 </div>
               </div>
               <div className="health-info">
@@ -251,10 +255,10 @@ export function InicioView({
             <div className="pace-box">
               <div>
                 <div className="pace-lbl">Disponible diario</div>
-                <div className="pace-sub">
+                <div className="pace-sub num">
                   {summary.safeToSpend.hasIncome
                     ? summary.safeToSpend.pendingFixedMonth > 0
-                      ? `Tras S/ ${fmt(summary.safeToSpend.pendingFixedMonth)} en fijos · ${summary.safeToSpend.daysLeft} ${summary.safeToSpend.daysLeft === 1 ? 'día' : 'días'}`
+                      ? `Tras ${fmtCurrency(summary.safeToSpend.pendingFixedMonth)} en fijos · ${summary.safeToSpend.daysLeft} ${summary.safeToSpend.daysLeft === 1 ? 'día' : 'días'}`
                       : `${summary.safeToSpend.daysLeft} ${summary.safeToSpend.daysLeft === 1 ? 'día restante' : 'días restantes'} del mes`
                     : 'Registra tu ingreso del mes para calcularlo'}
                 </div>
@@ -269,12 +273,12 @@ export function InicioView({
               )}
             </div>
           )}
-        </section>
+        </SpotlightCard>
       </div>
 
       {/* KPI Strip */}
       <div className="kpi-strip">
-        <div className="kpi-card">
+        <SpotlightCard className="kpi-card">
           <div className="kpi-head">
             <span className="kpi-dot" style={{ background: 'var(--amber)' }} />
             <span>Gastos fijos</span>
@@ -282,14 +286,14 @@ export function InicioView({
           <div className="kpi-val">
             <AnimatedNumber value={summary.fixedPaid} />
           </div>
-          <div className="kpi-sub">
+          <div className="kpi-sub num">
             {summary.totalFixedPlanned > 0
-              ? `de S/ ${fmt(summary.totalFixedPlanned)} previstos`
+              ? `de ${fmtCurrency(summary.totalFixedPlanned)} previstos`
               : 'sin fijos previstos'}
           </div>
-        </div>
+        </SpotlightCard>
 
-        <div className="kpi-card">
+        <SpotlightCard className="kpi-card">
           <div className="kpi-head">
             <span className="kpi-dot" style={{ background: 'var(--clay)' }} />
             <span>Variables</span>
@@ -298,9 +302,9 @@ export function InicioView({
             <AnimatedNumber value={summary.variableSpent} />
           </div>
           <div className="kpi-sub">gastos del día a día</div>
-        </div>
+        </SpotlightCard>
 
-        <div className="kpi-card">
+        <SpotlightCard className="kpi-card">
           <div className="kpi-head">
             <span className="kpi-dot" style={{ background: 'var(--indigo)' }} />
             <span>T. Crédito</span>
@@ -308,14 +312,14 @@ export function InicioView({
           <div className="kpi-val">
             <AnimatedNumber value={summary.creditPending} />
           </div>
-          <div className="kpi-sub">{cardSub}</div>
+          <div className="kpi-sub num">{cardSub}</div>
           <button type="button" className="kpi-btn" onClick={onOpenCardPay}>
             <CreditCard size={12} strokeWidth={2} />
             <span>Pagar tarjeta</span>
           </button>
-        </div>
+        </SpotlightCard>
 
-        <div className="kpi-card">
+        <SpotlightCard className="kpi-card">
           <div className="kpi-head">
             <span className="kpi-dot" style={{ background: 'var(--blue)' }} />
             <span>Deuda neta</span>
@@ -323,8 +327,8 @@ export function InicioView({
           <div className="kpi-val">
             <AnimatedNumber value={Math.abs(summary.netDebt)} />
           </div>
-          <div className="kpi-sub">{debtSub}</div>
-        </div>
+          <div className="kpi-sub num">{debtSub}</div>
+        </SpotlightCard>
       </div>
 
       {/* Onboarding o banner de mes vacío */}
@@ -347,7 +351,7 @@ export function InicioView({
       {!isFirstRun && (
         <div className="bento bento-main">
           {!isMonthEmpty && (
-            <section className="card">
+            <SpotlightCard as="section" className="card">
               <div className="card-head">
                 <div className="card-title">Gastos por categoría</div>
                 <button type="button" className="card-link" onClick={() => onNavigate('movimientos')}>
@@ -355,9 +359,12 @@ export function InicioView({
                 </button>
               </div>
               {categories.length === 0 ? (
-                <div className="empty">
-                  <div className="empty-text">Aún no hay egresos este mes.</div>
-                </div>
+                <EmptyState
+                  icon={PieChart}
+                  title="Aún sin egresos"
+                  description="Cuando registres gastos en este mes aparecerá el desglose por categoría."
+                  compact
+                />
               ) : (
                 <div className="cat-split">
                   <CategoryDonut items={categories} total={summary.monthExpense} />
@@ -392,10 +399,10 @@ export function InicioView({
                   </div>
                 </div>
               )}
-            </section>
+            </SpotlightCard>
           )}
 
-          <section className={`card ${isMonthEmpty ? 'card-full' : ''}`}>
+          <SpotlightCard as="section" className={`card ${isMonthEmpty ? 'card-full' : ''}`}>
             <div className="card-head">
               <div className="card-title">Próximos vencimientos</div>
               <button type="button" className="card-link" onClick={() => onNavigate('cuentas')}>
@@ -403,14 +410,17 @@ export function InicioView({
               </button>
             </div>
             {upcoming.length === 0 ? (
-              <div className="empty" style={{ padding: '20px 10px' }}>
-                <div className="empty-text">No hay pagos pendientes este mes 🎉</div>
-              </div>
+              <EmptyState
+                icon={CalendarCheck2}
+                title="Todo al día"
+                description="No tienes gastos fijos ni deudas pendientes por pagar en este mes."
+                compact
+              />
             ) : (
               <>
                 <div className="up-summary">
                   <span>Pendiente ({upcoming.length})</span>
-                  <strong className="num">S/ {fmt(totalUpcoming)}</strong>
+                  <strong className="num">{fmtCurrency(totalUpcoming)}</strong>
                 </div>
                 {shownUpcoming.map(renderUpcomingRow)}
                 {restUpcoming > 0 && (
@@ -422,13 +432,13 @@ export function InicioView({
                 )}
               </>
             )}
-          </section>
+          </SpotlightCard>
         </div>
       )}
 
       {/* Si es primera vez pero ya cargó fijos/deudas, igual mostrar vencimientos */}
       {isFirstRun && upcoming.length > 0 && (
-        <section className="card sec-block">
+        <SpotlightCard as="section" className="card sec-block">
           <div className="card-head">
             <div className="card-title">Próximos vencimientos</div>
             <button type="button" className="card-link" onClick={() => onNavigate('cuentas')}>
@@ -436,13 +446,13 @@ export function InicioView({
             </button>
           </div>
           {shownUpcoming.map(renderUpcomingRow)}
-        </section>
+        </SpotlightCard>
       )}
 
       {/* Flujo 6 meses (ancho completo) + Últimos movimientos */}
       {!isFirstRun && (
         <div className="bento">
-          <section className="card card-full">
+          <SpotlightCard as="section" className="card card-full">
             <div className="card-head">
               <div className="card-title">Ingresos vs egresos</div>
               <button type="button" className="card-link" onClick={() => onNavigate('analisis')}>
@@ -455,10 +465,10 @@ export function InicioView({
               expenses={cashflow.expenses}
               wide
             />
-          </section>
+          </SpotlightCard>
 
           {monthTx.length > 0 && (
-            <section className="card card-full">
+            <SpotlightCard as="section" className="card card-full">
               <div className="card-head">
                 <div className="card-title">Últimos movimientos</div>
                 <button type="button" className="card-link" onClick={() => onNavigate('movimientos')}>
@@ -470,7 +480,7 @@ export function InicioView({
                   <MovementRow key={tx.id} tx={tx} onEdit={onEditTx} onDelete={onDeleteTx} />
                 ))}
               </div>
-            </section>
+            </SpotlightCard>
           )}
         </div>
       )}

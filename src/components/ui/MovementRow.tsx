@@ -1,7 +1,7 @@
 import { Trash2 } from 'lucide-react';
 import { getCat, getMethod } from '../../lib/constants';
 import { fdShort } from '../../lib/dates';
-import { fmt } from '../../lib/format';
+import { useAppPreferences } from '../../contexts/AppPreferencesContext';
 import { AmountDisplay } from './AmountDisplay';
 import type { Transaction } from '../../types/finance';
 
@@ -12,6 +12,8 @@ interface MovementRowProps {
 }
 
 export function MovementRow({ tx, onEdit, onDelete }: MovementRowProps) {
+  const { fmtCurrency } = useAppPreferences();
+
   if (tx.isCardPayment) {
     const m = getMethod(tx.method);
     return (
@@ -58,7 +60,7 @@ export function MovementRow({ tx, onEdit, onDelete }: MovementRowProps) {
           {tx.fixedId && <span className="tag fixed">fijo</span>}
           {tx.debtId && <span className="tag debt">deuda</span>}
           {tx.currency === 'USD' && tx.origAmount && (
-            <span className="tag usd">$ {fmt(tx.origAmount)}</span>
+            <span className="tag usd num">{fmtCurrency(tx.origAmount, 'USD')}</span>
           )}
         </div>
       </div>

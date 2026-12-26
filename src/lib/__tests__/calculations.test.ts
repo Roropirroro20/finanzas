@@ -19,6 +19,7 @@ import {
   getDuplicateFixedIds,
   getFrequentTemplates,
   getPreviousMonthGoalsToCopy,
+  getRecommendations,
   getTwelveMonthCumulative,
   getUpcomingItems,
   isDebtSettledInMonth,
@@ -417,5 +418,30 @@ describe('installment purchases (sistema francés & sin intereses)', () => {
 
     const dups = getDuplicateFixedIds(normalized.fixedExpenses);
     expect([...dups].sort()).toEqual(['c1', 'c2']);
+  });
+});
+
+describe('privacy mode masking', () => {
+  it('masks currency values inside recommendations when privacyMode is enabled', () => {
+    const state = createEmptyState();
+    state.transactions = [
+      { id: '1', date: '2026-12-01', type: 'in', amount: 3000, category: 'sueldo' },
+      { id: '2', date: '2026-12-04', type: 'out', amount: 500, category: 'comida', method: 'credito' },
+    ];
+    state.debts = [
+      { id: 'd1', person: 'Banco', amount: 600, direction: 'owe', createdMonth: '2026-12', settled: false },
+    ];
+    const dec = new Date(2026, 11, 1);
+    const svA = { avg: 2500, n: 1, includesCurrent: true };
+
+    const visibleRecs = getRecommendations(state, dec, 3000, svA, false);
+    const visibleText = visibleRecs.map((r) => `${r.title} ${r.text}`).join(' ');
+    expect(visibleText).toMatch(/S\/ 500\.00/);
+    expect(visibleText).toMatch(/S\/ 600\.00/);
+
+    const hiddenRecs = getRecommendations(state, dec, 3000, svA, true);
+    const hiddenText = hiddenRecs.map((r) => `${r.title} ${r.text}`).join(' ');
+    expect(hiddenText).toContain('S/ ••••');
+    expect(hiddenText).not.toMatch(/S\/\s*\d/);
   });
 });

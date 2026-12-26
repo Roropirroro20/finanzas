@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Search, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Inbox, Search, SlidersHorizontal, X } from 'lucide-react';
 import { ALL_CATS, CATEGORIES_IN, CATEGORIES_OUT, getCat, getMethod, METHODS } from '../lib/constants';
 import { getMonthTx, isRealFlow } from '../lib/calculations';
 import { fdLong } from '../lib/dates';
 import { numVal, round2 } from '../lib/format';
+import { EASE_OUT_EXPO } from '../lib/motion';
 import { AmountDisplay } from '../components/ui/AmountDisplay';
+import { EmptyState } from '../components/ui/EmptyState';
 import { MovementRow } from '../components/ui/MovementRow';
 import { SegmentedControl } from '../components/ui/SegmentedControl';
 import type { Transaction } from '../types/finance';
@@ -16,6 +19,7 @@ interface MovimientosViewProps {
   monthDate: Date;
   initialCategory?: string;
   onConsumeInitialCategory: () => void;
+  onOpenNewMov: () => void;
   onEditTx: (tx: Transaction) => void;
   onDeleteTx: (tx: Transaction) => void;
 }
@@ -25,6 +29,7 @@ export function MovimientosView({
   monthDate,
   initialCategory,
   onConsumeInitialCategory,
+  onOpenNewMov,
   onEditTx,
   onDeleteTx,
 }: MovimientosViewProps) {
@@ -32,12 +37,14 @@ export function MovimientosView({
   const [catFilter, setCatFilter] = useState<string>('all');
   const [methodFilter, setMethodFilter] = useState<string>('all');
   const [query, setQuery] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   useEffect(() => {
     if (initialCategory) {
       setTypeFilter('out');
       setCatFilter(initialCategory);
       setMethodFilter('all');
+      setFiltersOpen(true);
       onConsumeInitialCategory();
     }
   }, [initialCategory, onConsumeInitialCategory]);
@@ -84,7 +91,15 @@ export function MovimientosView({
     return [...map.entries()];
   }, [filtered]);
 
-  const hasFilters = typeFilter !== 'all' || catFilter !== 'all' || methodFilter !== 'all' || query.trim() !== '';
+  const chipFilterCount = (catFilter !== 'all' ? 1 : 0) + (methodFilter !== 'all' ? 1 : 0);
+  const hasFilters = typeFilter !== 'all' || chipFilterCount > 0 || query.trim() !== '';
+
+  const clearAllFilters = () => {
+    setTypeFilter('all');
+    setCatFilter('all');
+    setMethodFilter('all');
+    setQuery('');
+  };
 
   return (
     <div>
@@ -94,7 +109,7 @@ export function MovimientosView({
           <h1 className="view-title">Movimientos</h1>
         </div>
         <div className="subtotal-pill">
-          <span>
+          <span className="num">
             {filtered.length} {filtered.length === 1 ? 'registro' : 'registros'}
           </span>
           <strong className={subtotal > 0 ? 'pos' : subtotal < 0 ? 'neg' : ''}>
@@ -112,6 +127,7 @@ export function MovimientosView({
               placeholder="Buscar descripción, categoría o método..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              aria-label="Buscar movimientos"
             />
             {query && (
               <button
@@ -125,90 +141,119 @@ export function MovimientosView({
             )}
           </div>
 
-          <SegmentedControl<TypeFilter>
-            layoutId="mov-filter-seg"
-            value={typeFilter}
-            onChange={(val) => {
-              setTypeFilter(val);
-              setCatFilter('all');
-            }}
-            options={[
-              { value: 'all', label: 'Todos' },
-              { value: 'in', label: 'Ingresos', tone: 'in' },
-              { value: 'out', label: 'Egresos', tone: 'out' },
-            ]}
-          />
+          <div className="filter-bar-actions">
+            <SegmentedControl<TypeFilter>
+              layoutId="mov-filter-seg"
+              value={typeFilter}
+              onChange={(val) => {
+                setTypeFilter(val);
+                setCatFilter('all');
+              }}
+              options={[
+                { value: 'all', label: 'Todos' },
+                { value: 'in', label: 'Ingresos', tone: 'in' },
+                { value: 'out', label: 'Egresos', tone: 'out' },
+              ]}
+            />
+            <button
+              type="button"
+              className={`filter-toggle-btn ${filtersOpen || chipFilterCount > 0 ? 'active' : ''}`}
+              aria-expanded={filtersOpen}
+              onClick={() => setFiltersOpen((o) => !o)}
+            >
+              <SlidersHorizontal size={14} strokeWidth={2} />
+              <span>Filtros</span>
+              {chipFilterCount > 0 && <span className="filter-badge">{chipFilterCount}</span>}
+            </button>
+          </div>
         </div>
 
-        <div className="filter-group-lbl">Categoría</div>
-        <div className="chips">
-          <button
-            type="button"
-            className={`chip ${catFilter === 'all' ? 'active' : ''}`}
-            onClick={() => setCatFilter('all')}
-          >
-            Todas
-          </button>
-          {cats.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              className={`chip ${catFilter === c.id ? 'active' : ''}`}
-              onClick={() => setCatFilter(c.id)}
+        <AnimatePresence initial={false}>
+          {filtersOpen && (
+            <motion.div
+              key="mov-filters-panel"
+              className="filter-panel"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
             >
-              <span>{c.icon}</span>
-              <span>{c.name}</span>
-            </button>
-          ))}
-        </div>
+              <div className="filter-group-lbl">Categoría</div>
+              <div className="chips">
+                <button
+                  type="button"
+                  className={`chip ${catFilter === 'all' ? 'active' : ''}`}
+                  onClick={() => setCatFilter('all')}
+                >
+                  Todas
+                </button>
+                {cats.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    className={`chip ${catFilter === c.id ? 'active' : ''}`}
+                    onClick={() => setCatFilter(c.id)}
+                  >
+                    <span>{c.icon}</span>
+                    <span>{c.name}</span>
+                  </button>
+                ))}
+              </div>
 
-        <div className="filter-group-lbl">Método de pago</div>
-        <div className="chips">
-          <button
-            type="button"
-            className={`chip ${methodFilter === 'all' ? 'active' : ''}`}
-            onClick={() => setMethodFilter('all')}
-          >
-            Todos
-          </button>
-          {METHODS.map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              className={`chip ${methodFilter === m.id ? 'active' : ''}`}
-              onClick={() => setMethodFilter(m.id)}
-            >
-              <span>{m.icon}</span>
-              <span>{m.name}</span>
-            </button>
-          ))}
-        </div>
+              <div className="filter-group-lbl" style={{ marginTop: 2 }}>Método de pago</div>
+              <div className="chips">
+                <button
+                  type="button"
+                  className={`chip ${methodFilter === 'all' ? 'active' : ''}`}
+                  onClick={() => setMethodFilter('all')}
+                >
+                  Todos
+                </button>
+                {METHODS.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    className={`chip ${methodFilter === m.id ? 'active' : ''}`}
+                    onClick={() => setMethodFilter(m.id)}
+                  >
+                    <span>{m.icon}</span>
+                    <span>{m.name}</span>
+                  </button>
+                ))}
+              </div>
+
+              {hasFilters && (
+                <div>
+                  <button type="button" className="btn ghost inline" onClick={clearAllFilters}>
+                    Limpiar filtros
+                  </button>
+                </div>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
       <div className="card">
         {grouped.length === 0 ? (
-          <div className="empty">
-            <div className="empty-text">
-              {hasFilters
-                ? 'Ningún movimiento coincide con los filtros actuales.'
-                : 'No hay movimientos en este mes.'}
-            </div>
-            {hasFilters && (
-              <button
-                type="button"
-                className="btn secondary inline"
-                style={{ marginTop: 12 }}
-                onClick={() => {
-                  setTypeFilter('all');
-                  setCatFilter('all');
-                  setMethodFilter('all');
-                  setQuery('');
-                }}
-              >
-                Limpiar filtros
-              </button>
-            )}
-          </div>
+          hasFilters ? (
+            <EmptyState
+              icon={Search}
+              title="Sin coincidencias"
+              description="Ningún movimiento coincide con la búsqueda o los filtros activos."
+              actionLabel="Limpiar filtros"
+              onAction={clearAllFilters}
+            />
+          ) : (
+            <EmptyState
+              icon={Inbox}
+              title="Sin movimientos este mes"
+              description="Anota tu primer ingreso, egreso o compra en cuotas para comenzar el registro."
+              actionLabel="+ Nuevo movimiento"
+              actionVariant="green"
+              onAction={onOpenNewMov}
+            />
+          )
         ) : (
           <div className="mov-list">
             {grouped.map(([date, items]) => {
@@ -221,7 +266,7 @@ export function MovimientosView({
               return (
                 <div key={date}>
                   <div className="mov-day">
-                    <span>{fdLong(date)}</span>
+                    <span className="num">{fdLong(date)}</span>
                     <span className="dt">
                       <AmountDisplay value={dayTotal} signed showPlus />
                     </span>

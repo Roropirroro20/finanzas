@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react';
 import { formatMonthFull } from '../../lib/dates';
-import { fmt } from '../../lib/format';
+import { useAppPreferences } from '../../contexts/AppPreferencesContext';
 
 interface OnboardingBannerProps {
   isFirstRun: boolean;
@@ -27,6 +27,8 @@ export function OnboardingBanner({
   onAddMovement,
   onAddFixed,
 }: OnboardingBannerProps) {
+  const { fmtCurrency } = useAppPreferences();
+
   if (isFirstRun) {
     return (
       <div className="card sec-block">
@@ -72,10 +74,10 @@ export function OnboardingBanner({
 
   const notes: string[] = [];
   if (historicalCumulative > 0) {
-    notes.push(`Acumulado histórico: S/ ${fmt(historicalCumulative)}.`);
+    notes.push(`Acumulado histórico: ${fmtCurrency(historicalCumulative)}.`);
   }
   if (pendingFixedMonth > 0) {
-    notes.push(`Tienes S/ ${fmt(pendingFixedMonth)} en gastos fijos pendientes este mes.`);
+    notes.push(`Tienes ${fmtCurrency(pendingFixedMonth)} en gastos fijos pendientes este mes.`);
   }
   if (notes.length === 0) {
     notes.push('Anota tu primer ingreso o gasto de este periodo para ver el desglose.');

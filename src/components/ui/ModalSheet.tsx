@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { X } from 'lucide-react';
+import { SPRING_MODAL } from '../../lib/motion';
 
 interface ModalSheetProps {
   open: boolean;
@@ -51,7 +52,7 @@ export function ModalSheet({
             initial={{ y: 28, opacity: 0, scale: 0.985 }}
             animate={{ y: 0, opacity: 1, scale: 1 }}
             exit={{ y: 24, opacity: 0, scale: 0.985 }}
-            transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+            transition={SPRING_MODAL}
           >
             <button
               type="button"

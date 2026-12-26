@@ -1,4 +1,5 @@
 import { motion } from 'framer-motion';
+import { SPRING_SNAPPY } from '../../lib/motion';
 
 export interface SegOption<T extends string> {
   value: T;
@@ -39,7 +40,7 @@ export function SegmentedControl<T extends string>({
               <motion.span
                 layoutId={layoutId}
                 className="seg-pill"
-                transition={{ type: 'spring', stiffness: 460, damping: 36 }}
+                transition={SPRING_SNAPPY}
               />
             )}
             <span className="seg-lbl">{opt.label}</span>

@@ -6,6 +6,7 @@ import {
   Tooltip,
 } from 'chart.js';
 import { fmt, fmtShort } from '../../lib/format';
+import { useAppPreferences } from '../../contexts/AppPreferencesContext';
 import type { CategoryBreakdownItem } from '../../types/finance';
 
 Chart.register(DoughnutController, ArcElement, Tooltip);
@@ -18,6 +19,8 @@ interface CategoryDonutProps {
 export function CategoryDonut({ items, total }: CategoryDonutProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const chartRef = useRef<Chart<'doughnut'> | null>(null);
+  const { resolvedTheme, privacyMode } = useAppPreferences();
+  const isDark = resolvedTheme === 'dark';
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -30,12 +33,25 @@ export function CategoryDonut({ items, total }: CategoryDonutProps) {
     const labels = items.map((i) => i.name);
     const values = items.map((i) => i.amount);
     const colors = items.map((i) => i.color);
+    const borderColor = isDark ? '#131916' : '#FFFFFF';
+    const tooltipBg = isDark ? '#1A241F' : '#141D18';
+    const tooltipBorder = isDark ? '#2F3E36' : 'rgba(255,255,255,0.08)';
 
     if (chartRef.current) {
-      chartRef.current.data.labels = labels;
-      chartRef.current.data.datasets[0].data = values;
-      chartRef.current.data.datasets[0].backgroundColor = colors;
-      chartRef.current.update();
+      const chart = chartRef.current;
+      chart.data.labels = labels;
+      chart.data.datasets[0].data = values;
+      chart.data.datasets[0].backgroundColor = colors;
+      chart.data.datasets[0].borderColor = borderColor;
+      if (chart.options.plugins?.tooltip) {
+        chart.options.plugins.tooltip.backgroundColor = tooltipBg;
+        chart.options.plugins.tooltip.borderColor = tooltipBorder;
+        if (chart.options.plugins.tooltip.callbacks) {
+          chart.options.plugins.tooltip.callbacks.label = (ctx) =>
+            privacyMode ? ' S/ ••••' : ` S/ ${fmt(Number(ctx.parsed))}`;
+        }
+      }
+      chart.update('none');
       return;
     }
 
@@ -48,7 +64,7 @@ export function CategoryDonut({ items, total }: CategoryDonutProps) {
             data: values,
             backgroundColor: colors,
             borderWidth: 2,
-            borderColor: '#FFFFFF',
+            borderColor,
             hoverOffset: 4,
           },
         ],
@@ -61,19 +77,23 @@ export function CategoryDonut({ items, total }: CategoryDonutProps) {
         plugins: {
           legend: { display: false },
           tooltip: {
-            backgroundColor: '#141D18',
+            backgroundColor: tooltipBg,
+            borderColor: tooltipBorder,
+            borderWidth: 1,
             padding: 10,
             cornerRadius: 8,
+            titleColor: '#F1F5F2',
+            bodyColor: '#F1F5F2',
             titleFont: { family: 'Inter', size: 12 },
             bodyFont: { family: 'IBM Plex Mono', size: 12 },
             callbacks: {
-              label: (ctx) => ` S/ ${fmt(Number(ctx.parsed))}`,
+              label: (ctx) => (privacyMode ? ' S/ ••••' : ` S/ ${fmt(Number(ctx.parsed))}`),
             },
           },
         },
       },
     });
-  }, [items]);
+  }, [items, isDark, privacyMode]);
 
   useEffect(() => {
     return () => {
@@ -89,7 +109,9 @@ export function CategoryDonut({ items, total }: CategoryDonutProps) {
       <canvas ref={canvasRef} />
       <div className="donut-center">
         <div className="dc-lbl">Egresos</div>
-        <div className="dc-val num">S/ {fmtShort(total)}</div>
+        <div className={`dc-val num ${privacyMode ? 'amt-masked' : ''}`}>
+          {privacyMode ? 'S/ ••••' : `S/ ${fmtShort(total)}`}
+        </div>
       </div>
     </div>
   );

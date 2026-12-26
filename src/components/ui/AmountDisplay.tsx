@@ -1,4 +1,5 @@
 import { splitCurrency } from '../../lib/format';
+import { useAppPreferences } from '../../contexts/AppPreferencesContext';
 
 interface AmountDisplayProps {
   value: number;
@@ -15,9 +16,23 @@ export function AmountDisplay({
   showPlus = false,
   className = '',
 }: AmountDisplayProps) {
+  const { privacyMode } = useAppPreferences();
+  const sym = currency === 'USD' ? '$' : 'S/';
+
+  if (privacyMode) {
+    return (
+      <span
+        className={`amt-inline num amt-masked ${className}`.trim()}
+        aria-label="Monto oculto por modo privacidad"
+      >
+        <span className="amt-cur">{sym}</span>
+        <span className="amt-dots">••••</span>
+      </span>
+    );
+  }
+
   const { isNeg, intPart, decPart } = splitCurrency(value);
   const sign = isNeg ? '−' : signed && showPlus && value > 0 ? '+' : '';
-  const sym = currency === 'USD' ? '$' : 'S/';
 
   return (
     <span className={`amt-inline num ${className}`.trim()}>

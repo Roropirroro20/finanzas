@@ -1,4 +1,5 @@
 import { useCountUp } from '../../hooks/useCountUp';
+import { useAppPreferences } from '../../contexts/AppPreferencesContext';
 import { AmountDisplay } from './AmountDisplay';
 
 interface AnimatedNumberProps {
@@ -18,10 +19,11 @@ export function AnimatedNumber({
   durationMs = 300,
   className = '',
 }: AnimatedNumberProps) {
-  const animated = useCountUp(value, durationMs);
+  const { privacyMode } = useAppPreferences();
+  const animated = useCountUp(privacyMode ? 0 : value, durationMs);
   return (
     <AmountDisplay
-      value={animated}
+      value={privacyMode ? value : animated}
       currency={currency}
       signed={signed}
       showPlus={showPlus}

@@ -1,0 +1,184 @@
+.print-report {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+
+  html,
+  body {
+    background: #FFFFFF !important;
+    color: #111814 !important;
+    font-size: 11px !important;
+    line-height: 1.4 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .shell,
+  .toast-wrap,
+  .modal-bg,
+  .cmdk-backdrop,
+  .fab,
+  .tabbar {
+    display: none !important;
+  }
+
+  .print-report {
+    display: block !important;
+    color: #111814;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+
+  .pr-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    padding-bottom: 12px;
+    border-bottom: 2px solid #141D18;
+    margin-bottom: 16px;
+  }
+  .pr-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .pr-brand img {
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+  }
+  .pr-brand-title {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    color: #141D18;
+  }
+  .pr-brand-sub {
+    font-size: 10.5px;
+    color: #55625A;
+  }
+  .pr-period {
+    text-align: right;
+  }
+  .pr-period-label {
+    font-size: 9.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: #55625A;
+    font-weight: 600;
+  }
+  .pr-period-value {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    text-transform: capitalize;
+  }
+
+  .pr-kpis {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 16px;
+    break-inside: avoid;
+  }
+  .pr-kpi {
+    border: 1px solid #D5DCD3;
+    border-radius: 8px;
+    padding: 9px 10px;
+    background: #F8F9F7;
+  }
+  .pr-kpi-k {
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #55625A;
+    font-weight: 600;
+  }
+  .pr-kpi-v {
+    font-family: 'IBM Plex Mono', monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 14px;
+    font-weight: 600;
+    margin-top: 3px;
+    color: #141D18;
+  }
+  .pr-kpi-v.pos {
+    color: #0A5A3F;
+  }
+  .pr-kpi-v.neg {
+    color: #A63B1F;
+  }
+  .pr-kpi-sub {
+    font-size: 9px;
+    color: #55625A;
+    margin-top: 2px;
+  }
+
+  .pr-section {
+    margin-bottom: 16px;
+  }
+  .pr-section-title {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    color: #141D18;
+    margin-bottom: 6px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid #DCE1D9;
+  }
+
+  .pr-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 10px;
+  }
+  .pr-table th,
+  .pr-table td {
+    padding: 5px 6px;
+    border-bottom: 1px solid #E6EAE4;
+    text-align: left;
+    vertical-align: top;
+  }
+  .pr-table th {
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #55625A;
+    font-weight: 600;
+    background: #F4F6F3;
+  }
+  .pr-table td.num,
+  .pr-table th.num {
+    text-align: right;
+    font-family: 'IBM Plex Mono', monospace;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .pr-table tr {
+    break-inside: avoid;
+  }
+  .pr-table tr.in td.amt {
+    color: #0A5A3F;
+  }
+  .pr-table tr.out td.amt {
+    color: #A63B1F;
+  }
+  .pr-empty {
+    font-size: 10px;
+    color: #55625A;
+    padding: 8px 0;
+  }
+  .pr-footer {
+    margin-top: 18px;
+    padding-top: 8px;
+    border-top: 1px solid #DCE1D9;
+    display: flex;
+    justify-content: space-between;
+    font-size: 9px;
+    color: #55625A;
+  }
+}

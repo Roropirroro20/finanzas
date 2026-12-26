@@ -5,11 +5,16 @@ import { useFinanceStore } from './hooks/useFinanceStore';
 import { useMonthNav } from './hooks/useMonthNav';
 import { getCardCreditTotals, getFxRate, getMonthTx } from './lib/calculations';
 import { monthKey } from './lib/dates';
+import { exportTransactionsCSV } from './lib/format';
+import { EASE_OUT_EXPO } from './lib/motion';
 import { Sidebar } from './components/layout/Sidebar';
 import { TopBar } from './components/layout/TopBar';
 import { MobileTabBar } from './components/layout/MobileTabBar';
 import { Toast } from './components/layout/Toast';
+import { DashboardSkeleton } from './components/ui/DashboardSkeleton';
+import { ErrorBanner } from './components/ui/ErrorBanner';
 import { ModalSheet } from './components/ui/ModalSheet';
+import { CommandPalette } from './components/modals/CommandPalette';
 import { MovementModal } from './components/modals/MovementModal';
 import { CardPaymentModal } from './components/modals/CardPaymentModal';
 import { FixedModal } from './components/modals/FixedModal';
@@ -17,6 +22,7 @@ import { DebtModal } from './components/modals/DebtModal';
 import { GoalModal } from './components/modals/GoalModal';
 import { CatGoalModal } from './components/modals/CatGoalModal';
 import { MonthPickerModal } from './components/modals/MonthPickerModal';
+import { MonthlyPdfReport } from './components/print/MonthlyPdfReport';
 import { AuthView } from './views/AuthView';
 import { InicioView } from './views/InicioView';
 import { MovimientosView } from './views/MovimientosView';
@@ -52,6 +58,7 @@ export default function App() {
   const monthNav = useMonthNav();
 
   // Modal states
+  const [cmdkOpen, setCmdkOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
   const [movModal, setMovModal] = useState<{ open: boolean; editing: Transaction | null }>({ open: false, editing: null });
@@ -66,6 +73,18 @@ export default function App() {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
+
+  useEffect(() => {
+    if (!store.user) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdkOpen((open) => !open);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [store.user]);
 
   const navigate = useCallback((view: ViewId, categoryFilter?: string) => {
     setActiveView(view);
@@ -85,11 +104,23 @@ export default function App() {
       const label = tx.isCardPayment
         ? tx.description || 'Pago de tarjeta de crédito'
         : tx.description || 'este movimiento';
-      if (!window.confirm(`¿Eliminar "${label}" (S/ ${tx.amount.toFixed(2)})?`)) return;
+      if (!window.confirm(`¿Eliminar "${label}"?`)) return;
       void store.deleteMovement(tx.id);
     },
     [store]
   );
+
+  const handleExportPdf = useCallback(() => {
+    notify('Preparando vista PDF del mes...', 'default');
+    window.setTimeout(() => {
+      window.print();
+    }, 80);
+  }, [notify]);
+
+  const handleExportCsv = useCallback(() => {
+    const ok = exportTransactionsCSV(store.state.transactions);
+    notify(ok ? 'CSV descargado' : 'No hay movimientos para exportar', ok ? 'ok' : 'warn');
+  }, [store.state.transactions, notify]);
 
   const monthTx = useMemo(
     () => getMonthTx(store.state.transactions, monthNav.month),
@@ -119,7 +150,12 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="shell">
-        <Sidebar activeView={activeView} onSelect={(v) => navigate(v)} user={store.user} />
+        <Sidebar
+          activeView={activeView}
+          onSelect={(v) => navigate(v)}
+          onOpenCommandPalette={() => setCmdkOpen(true)}
+          user={store.user}
+        />
 
         <div className="main">
           <TopBar
@@ -132,105 +168,120 @@ export default function App() {
             onOpenMonthPicker={() => setMonthPickerOpen(true)}
             onGoToday={monthNav.goToday}
             onNewMovement={() => setMovModal({ open: true, editing: null })}
+            onOpenCommandPalette={() => setCmdkOpen(true)}
           />
 
           <main className="container">
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={`${activeView}-${activeMonthKey}`}
-                initial={{ opacity: 0, x: monthNav.direction * 14 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: monthNav.direction * -14 }}
-                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-              >
-                {activeView === 'inicio' && (
-                  <InicioView
-                    state={store.state}
-                    monthDate={monthNav.month}
-                    busy={store.busy}
-                    onNavigate={navigate}
-                    onOpenNewMov={() => setMovModal({ open: true, editing: null })}
-                    onEditTx={handleEditTx}
-                    onDeleteTx={handleDeleteTx}
-                    onOpenCardPay={() => setCardPayModal({ open: true, editing: null })}
-                    onOpenNewFixed={() => setFixedModal({ open: true, editing: null })}
-                    onPayFixed={(id) => void store.markFixedPaid(id, monthNav.month)}
-                    onPayDebt={(id) => void store.toggleDebt(id, true, monthNav.month)}
-                  />
-                )}
+            {store.error && (
+              <ErrorBanner message={store.error} onRetry={store.retrySync} />
+            )}
 
-                {activeView === 'movimientos' && (
-                  <MovimientosView
-                    transactions={store.state.transactions}
-                    monthDate={monthNav.month}
-                    initialCategory={pendingCatFilter}
-                    onConsumeInitialCategory={() => setPendingCatFilter(undefined)}
-                    onEditTx={handleEditTx}
-                    onDeleteTx={handleDeleteTx}
-                  />
-                )}
+            {store.loadingData ? (
+              <DashboardSkeleton activeView={activeView} />
+            ) : (
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={`${activeView}-${activeMonthKey}`}
+                  initial={{ opacity: 0, x: monthNav.direction * 14 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: monthNav.direction * -14 }}
+                  transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+                >
+                  {activeView === 'inicio' && (
+                    <InicioView
+                      state={store.state}
+                      monthDate={monthNav.month}
+                      busy={store.busy}
+                      onNavigate={navigate}
+                      onOpenNewMov={() => setMovModal({ open: true, editing: null })}
+                      onEditTx={handleEditTx}
+                      onDeleteTx={handleDeleteTx}
+                      onOpenCardPay={() => setCardPayModal({ open: true, editing: null })}
+                      onOpenNewFixed={() => setFixedModal({ open: true, editing: null })}
+                      onPayFixed={(id) => void store.markFixedPaid(id, monthNav.month)}
+                      onPayDebt={(id) => void store.toggleDebt(id, true, monthNav.month)}
+                    />
+                  )}
 
-                {activeView === 'metas' && (
-                  <MetasView
-                    state={store.state}
-                    monthDate={monthNav.month}
-                    busy={store.busy}
-                    onNavigate={(v) => navigate(v)}
-                    onNewCatGoal={() => setCatGoalModal({ open: true, editing: null })}
-                    onEditCatGoal={(g) => setCatGoalModal({ open: true, editing: g })}
-                    onDeleteCatGoal={(id) => {
-                      if (window.confirm('¿Eliminar esta meta de gasto?')) void store.deleteCatGoal(id);
-                    }}
-                    onCopyPrevGoals={(targetKey) => void store.copyPrevMonthCatGoals(targetKey)}
-                    onNewSpecificGoal={() => setGoalModal({ open: true, editing: null })}
-                    onEditSpecificGoal={(g) => setGoalModal({ open: true, editing: g })}
-                    onAdjustSpecificGoal={(id, delta) => void store.adjustSpecificGoal(id, delta)}
-                    onDeleteSpecificGoal={(id) => {
-                      if (window.confirm('¿Eliminar esta meta de ahorro?')) void store.deleteSpecificGoal(id);
-                    }}
-                  />
-                )}
+                  {activeView === 'movimientos' && (
+                    <MovimientosView
+                      transactions={store.state.transactions}
+                      monthDate={monthNav.month}
+                      initialCategory={pendingCatFilter}
+                      onConsumeInitialCategory={() => setPendingCatFilter(undefined)}
+                      onOpenNewMov={() => setMovModal({ open: true, editing: null })}
+                      onEditTx={handleEditTx}
+                      onDeleteTx={handleDeleteTx}
+                    />
+                  )}
 
-                {activeView === 'cuentas' && (
-                  <CuentasView
-                    state={store.state}
-                    monthDate={monthNav.month}
-                    busy={store.busy}
-                    onNewFixed={() => setFixedModal({ open: true, editing: null })}
-                    onEditFixed={(f) => setFixedModal({ open: true, editing: f })}
-                    onDeleteFixed={(id) => {
-                      if (window.confirm('¿Eliminar este gasto fijo? (no borra pagos ya registrados)')) {
-                        void store.deleteFixed(id);
-                      }
-                    }}
-                    onMarkFixedPaid={(id) => void store.markFixedPaid(id, monthNav.month)}
-                    onNewDebt={() => setDebtModal({ open: true, editing: null })}
-                    onEditDebt={(d) => setDebtModal({ open: true, editing: d })}
-                    onDeleteDebt={(id) => {
-                      if (window.confirm('¿Eliminar esta deuda y sus movimientos vinculados?')) {
-                        void store.deleteDebt(id);
-                      }
-                    }}
-                    onToggleDebt={(id, settled) => void store.toggleDebt(id, settled, monthNav.month)}
-                  />
-                )}
+                  {activeView === 'metas' && (
+                    <MetasView
+                      state={store.state}
+                      monthDate={monthNav.month}
+                      busy={store.busy}
+                      onNavigate={(v) => navigate(v)}
+                      onNewCatGoal={() => setCatGoalModal({ open: true, editing: null })}
+                      onEditCatGoal={(g) => setCatGoalModal({ open: true, editing: g })}
+                      onDeleteCatGoal={(id) => {
+                        if (window.confirm('¿Eliminar esta meta de gasto?')) void store.deleteCatGoal(id);
+                      }}
+                      onCopyPrevGoals={(targetKey) => void store.copyPrevMonthCatGoals(targetKey)}
+                      onNewSpecificGoal={() => setGoalModal({ open: true, editing: null })}
+                      onEditSpecificGoal={(g) => setGoalModal({ open: true, editing: g })}
+                      onAdjustSpecificGoal={(id, delta) => void store.adjustSpecificGoal(id, delta)}
+                      onDeleteSpecificGoal={(id) => {
+                        if (window.confirm('¿Eliminar esta meta de ahorro?')) void store.deleteSpecificGoal(id);
+                      }}
+                    />
+                  )}
 
-                {activeView === 'analisis' && (
-                  <AnalisisView state={store.state} monthDate={monthNav.month} />
-                )}
+                  {activeView === 'cuentas' && (
+                    <CuentasView
+                      state={store.state}
+                      monthDate={monthNav.month}
+                      busy={store.busy}
+                      onNewFixed={() => setFixedModal({ open: true, editing: null })}
+                      onEditFixed={(f) => setFixedModal({ open: true, editing: f })}
+                      onDeleteFixed={(id) => {
+                        if (window.confirm('¿Eliminar este gasto fijo? (no borra pagos ya registrados)')) {
+                          void store.deleteFixed(id);
+                        }
+                      }}
+                      onMarkFixedPaid={(id) => void store.markFixedPaid(id, monthNav.month)}
+                      onNewDebt={() => setDebtModal({ open: true, editing: null })}
+                      onEditDebt={(d) => setDebtModal({ open: true, editing: d })}
+                      onDeleteDebt={(id) => {
+                        if (window.confirm('¿Eliminar esta deuda y sus movimientos vinculados?')) {
+                          void store.deleteDebt(id);
+                        }
+                      }}
+                      onToggleDebt={(id, settled) => void store.toggleDebt(id, settled, monthNav.month)}
+                    />
+                  )}
 
-                {activeView === 'ajustes' && (
-                  <AjustesView
-                    user={store.user}
-                    state={store.state}
-                    onUpdateSettings={store.updateSettings}
-                    onResetAll={store.resetAllData}
-                    onSignOut={store.signOut}
-                    onNotify={notify}
-                  />
-                )}
-              </motion.div>
-            </AnimatePresence>
+                  {activeView === 'analisis' && (
+                    <AnalisisView
+                      state={store.state}
+                      monthDate={monthNav.month}
+                      onExportPdf={handleExportPdf}
+                    />
+                  )}
+
+                  {activeView === 'ajustes' && (
+                    <AjustesView
+                      user={store.user}
+                      state={store.state}
+                      onUpdateSettings={store.updateSettings}
+                      onExportPdf={handleExportPdf}
+                      onResetAll={store.resetAllData}
+                      onSignOut={store.signOut}
+                      onNotify={notify}
+                    />
+                  )}
+                </motion.div>
+              </AnimatePresence>
+            )}
           </main>
         </div>
 
@@ -291,11 +342,29 @@ export default function App() {
               <span className="more-ic"><Settings size={18} /></span>
               <span>
                 <div className="more-tx">Ajustes</div>
-                <div className="more-ds">Sueldo, saldo inicial y dólar</div>
+                <div className="more-ds">Tema, privacidad, sueldo y datos</div>
               </span>
             </button>
           </div>
         </ModalSheet>
+
+        {/* Paleta de comandos global */}
+        <CommandPalette
+          open={cmdkOpen}
+          onClose={() => setCmdkOpen(false)}
+          onNavigate={(v) => navigate(v)}
+          onNewMovement={() => setMovModal({ open: true, editing: null })}
+          onOpenCardPay={() => setCardPayModal({ open: true, editing: null })}
+          onNewFixed={() => setFixedModal({ open: true, editing: null })}
+          onNewDebt={() => setDebtModal({ open: true, editing: null })}
+          onNewCatGoal={() => setCatGoalModal({ open: true, editing: null })}
+          onPrevMonth={monthNav.prevMonth}
+          onNextMonth={monthNav.nextMonth}
+          onGoToday={monthNav.goToday}
+          onOpenMonthPicker={() => setMonthPickerOpen(true)}
+          onExportPdf={handleExportPdf}
+          onExportCsv={handleExportCsv}
+        />
 
         {/* Modales */}
         <MovementModal
@@ -378,6 +447,13 @@ export default function App() {
 
         <Toast toast={toast} />
       </div>
+
+      {/* Reporte editorial mensual visible únicamente al imprimir / guardar PDF */}
+      <MonthlyPdfReport
+        state={store.state}
+        monthDate={monthNav.month}
+        userName={store.user.displayName}
+      />
     </MotionConfig>
   );
 }

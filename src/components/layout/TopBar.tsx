@@ -1,5 +1,6 @@
-import { ChevronDown, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Moon, Plus, Search, Sun } from 'lucide-react';
 import { formatMonthShort, isSameMonth } from '../../lib/dates';
+import { useAppPreferences } from '../../contexts/AppPreferencesContext';
 import type { SyncStatus } from '../../types/finance';
 
 interface TopBarProps {
@@ -12,6 +13,7 @@ interface TopBarProps {
   onOpenMonthPicker: () => void;
   onGoToday: () => void;
   onNewMovement: () => void;
+  onOpenCommandPalette: () => void;
 }
 
 export function TopBar({
@@ -24,7 +26,9 @@ export function TopBar({
   onOpenMonthPicker,
   onGoToday,
   onNewMovement,
+  onOpenCommandPalette,
 }: TopBarProps) {
+  const { resolvedTheme, toggleDarkMode, privacyMode, togglePrivacyMode } = useAppPreferences();
   const isCurrent = isSameMonth(month, new Date());
   const syncLabel =
     syncStatus === 'syncing'
@@ -68,11 +72,46 @@ export function TopBar({
             </button>
           )}
         </div>
+
         <div className="topbar-right">
+          <button
+            type="button"
+            className="cmdk-trigger"
+            onClick={onOpenCommandPalette}
+            aria-label="Abrir paleta de comandos (Ctrl+K)"
+            title="Paleta de comandos (Ctrl+K / ⌘K)"
+          >
+            <Search size={14} strokeWidth={2} />
+            <span className="cmdk-lbl">Buscar...</span>
+            <span className="cmdk-short">Ctrl K</span>
+          </button>
+
+          <button
+            type="button"
+            className={`icon-btn ${privacyMode ? 'active' : ''}`}
+            onClick={togglePrivacyMode}
+            aria-label={privacyMode ? 'Mostrar montos' : 'Ocultar montos (modo privacidad)'}
+            aria-pressed={privacyMode}
+            title={privacyMode ? 'Mostrar montos' : 'Ocultar montos'}
+          >
+            {privacyMode ? <EyeOff size={15} strokeWidth={2} /> : <Eye size={15} strokeWidth={2} />}
+          </button>
+
+          <button
+            type="button"
+            className="icon-btn theme-quick-btn"
+            onClick={toggleDarkMode}
+            aria-label={resolvedTheme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+            title={resolvedTheme === 'dark' ? 'Modo claro' : 'Modo oscuro'}
+          >
+            {resolvedTheme === 'dark' ? <Sun size={15} strokeWidth={2} /> : <Moon size={15} strokeWidth={2} />}
+          </button>
+
           <div className="sync-pill" aria-live="polite" title={syncLabel}>
             <span className={`sync-dot ${syncStatus === 'ok' ? '' : syncStatus}`} />
             <span className="sync-text">{syncLabel}</span>
           </div>
+
           {showNewButton && (
             <button type="button" className="new-btn-desktop" onClick={onNewMovement}>
               <Plus size={15} strokeWidth={2.2} />

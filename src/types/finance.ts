@@ -4,6 +4,8 @@ export type DebtDirection = 'owe' | 'owed';
 export type DebtPhase = 'loan' | 'settle';
 export type ViewId = 'inicio' | 'movimientos' | 'metas' | 'cuentas' | 'analisis' | 'ajustes';
 export type SyncStatus = 'ok' | 'syncing' | 'offline';
+export type ThemePreference = 'light' | 'dark' | 'system';
+export type ResolvedTheme = 'light' | 'dark';
 
 export interface CategoryDef {
   id: string;

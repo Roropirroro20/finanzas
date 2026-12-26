@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { CARD_PAY_METHODS } from '../../lib/constants';
 import { dateStrForMonth } from '../../lib/dates';
-import { fmt } from '../../lib/format';
 import { getSavedCardPayMethod, setSavedCardPayMethod } from '../../lib/storage';
+import { useAppPreferences } from '../../contexts/AppPreferencesContext';
 import { ModalSheet } from '../ui/ModalSheet';
 import type { Transaction } from '../../types/finance';
 import type { CardPayInput } from '../../hooks/useFinanceStore';
@@ -34,6 +34,7 @@ export function CardPaymentModal({
   onDelete,
   onNotify,
 }: CardPaymentModalProps) {
+  const { fmtCurrency } = useAppPreferences();
   const [amount, setAmount] = useState('');
   const [method, setMethod] = useState('debito');
   const [description, setDescription] = useState('');
@@ -90,12 +91,12 @@ export function CardPaymentModal({
       {creditPending > 0 ? (
         <div className="cardpay-hint">
           <span>Pendiente en T. Crédito este mes</span>
-          <strong>S/ {fmt(creditPending)}</strong>
+          <strong>{fmtCurrency(creditPending)}</strong>
         </div>
       ) : creditPaid > 0 && creditSpent > 0 ? (
         <div className="cardpay-hint">
           <span>✓ Tarjeta del mes cubierta</span>
-          <strong>S/ {fmt(creditPaid)}</strong>
+          <strong>{fmtCurrency(creditPaid)}</strong>
         </div>
       ) : null}
 

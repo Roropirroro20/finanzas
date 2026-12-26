@@ -8,8 +8,9 @@ import {
   isRealFlow,
 } from '../../lib/calculations';
 import { dateStrForMonth, realMonthKey } from '../../lib/dates';
-import { fmt } from '../../lib/format';
 import { getSavedMethod, setSavedMethod } from '../../lib/storage';
+import { useAppPreferences } from '../../contexts/AppPreferencesContext';
+import { fmt } from '../../lib/format';
 import { ModalSheet } from '../ui/ModalSheet';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import type { Currency, InstallmentPlan, Transaction, TxType } from '../../types/finance';
@@ -46,6 +47,7 @@ export function MovementModal({
   onDelete,
   onNotify,
 }: MovementModalProps) {
+  const { fmtCurrency } = useAppPreferences();
   const [editId, setEditId] = useState<string | undefined>(undefined);
   const [isDup, setIsDup] = useState(false);
   const [type, setType] = useState<TxType>('out');
@@ -351,7 +353,7 @@ export function MovementModal({
             <div className="quick-chips">
               {templates.map((tp) => {
                 const c = getCat(tp.category);
-                const amtTxt = tp.currency === 'USD' && tp.origAmount ? `$ ${fmt(tp.origAmount)}` : `S/ ${fmt(tp.amount)}`;
+                const amtTxt = tp.currency === 'USD' && tp.origAmount ? fmtCurrency(tp.origAmount, 'USD') : fmtCurrency(tp.amount);
                 return (
                   <button
                     key={`${tp.description}-${tp.category}`}
@@ -545,17 +547,17 @@ export function MovementModal({
                       <div className="inst-metric">
                         <div className="im-k">Cuota mensual</div>
                         <div className="im-v">
-                          {curSym} {fmt(installmentPlan.monthlyPayment)}
+                          {fmtCurrency(installmentPlan.monthlyPayment, currency)}
                           <span style={{ fontSize: 10.5, fontWeight: 400, opacity: 0.7 }}>/mes</span>
                         </div>
                         {currency === 'USD' && (
-                          <div className="im-s">≈ S/ {fmt(installmentPlan.monthlyPayment * fxRate)}</div>
+                          <div className="im-s">≈ {fmtCurrency(installmentPlan.monthlyPayment * fxRate)}</div>
                         )}
                       </div>
                       <div className="inst-metric">
                         <div className="im-k">Interés total</div>
                         <div className={`im-v ${installmentPlan.totalInterest > 0 ? 'warn' : 'ok'}`}>
-                          {curSym} {fmt(installmentPlan.totalInterest)}
+                          {fmtCurrency(installmentPlan.totalInterest, currency)}
                         </div>
                         <div className="im-s">
                           {installmentPlan.withInterest ? `TEA ${installmentPlan.teaPct}%` : 'sin intereses'}
@@ -564,7 +566,7 @@ export function MovementModal({
                       <div className="inst-metric">
                         <div className="im-k">Total a pagar</div>
                         <div className="im-v">
-                          {curSym} {fmt(installmentPlan.totalPayable)}
+                          {fmtCurrency(installmentPlan.totalPayable, currency)}
                         </div>
                         <div className="im-s">en {installmentPlan.months} cuotas</div>
                       </div>

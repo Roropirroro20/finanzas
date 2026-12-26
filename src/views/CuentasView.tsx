@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Handshake, Plus, Repeat2 } from 'lucide-react';
 import {
   calcFixedRemain,
   fixedAppliesToMonth,
@@ -14,9 +14,12 @@ import {
 } from '../lib/calculations';
 import { getCat, MONTHS } from '../lib/constants';
 import { clampDueDay, diffDays, fdShort, monthKey, parseLocalDate, todayDate } from '../lib/dates';
-import { fmt, numVal, round2 } from '../lib/format';
+import { numVal, round2 } from '../lib/format';
+import { useAppPreferences } from '../contexts/AppPreferencesContext';
 import { AmountDisplay } from '../components/ui/AmountDisplay';
+import { EmptyState } from '../components/ui/EmptyState';
 import { SegmentedControl } from '../components/ui/SegmentedControl';
+import { SpotlightCard } from '../components/ui/SpotlightCard';
 import type { Debt, FinanceState, FixedExpense } from '../types/finance';
 
 interface CuentasViewProps {
@@ -46,6 +49,7 @@ export function CuentasView({
   onDeleteDebt,
   onToggleDebt,
 }: CuentasViewProps) {
+  const { fmtCurrency } = useAppPreferences();
   const [seg, setSeg] = useState<'fijos' | 'deudas'>('fijos');
   const mKey = monthKey(monthDate);
   const y = monthDate.getFullYear();
@@ -109,16 +113,16 @@ export function CuentasView({
       {seg === 'fijos' ? (
         <>
           <div className="sum-strip">
-            <div className="sum-box">
+            <SpotlightCard className="sum-box">
               <div className="k">Total fijo del mes</div>
               <div className="v"><AmountDisplay value={fixedTotal} /></div>
-            </div>
-            <div className="sum-box">
+            </SpotlightCard>
+            <SpotlightCard className="sum-box">
               <div className="k">Pendiente este mes</div>
-              <div className="v" style={{ color: fixedPending > 0 ? 'var(--amber)' : 'var(--green)' }}>
+              <div className="v" style={{ color: fixedPending > 0 ? 'var(--amber-ink)' : 'var(--green-ink)' }}>
                 <AmountDisplay value={fixedPending} />
               </div>
-            </div>
+            </SpotlightCard>
           </div>
 
           <div className="card-head" style={{ marginBottom: 10 }}>
@@ -129,10 +133,15 @@ export function CuentasView({
           </div>
 
           {activeFixed.length === 0 ? (
-            <div className="card empty">
-              <div className="empty-text">
-                No hay gastos fijos vigentes para este mes. Agrega tus suscripciones, servicios o cuotas.
-              </div>
+            <div className="card">
+              <EmptyState
+                icon={Repeat2}
+                title="Sin gastos fijos vigentes"
+                description="Registra tus suscripciones, servicios recurrentes o compras en cuotas para controlar vencimientos."
+                actionLabel="+ Agregar gasto fijo"
+                actionVariant="green"
+                onAction={onNewFixed}
+              />
             </div>
           ) : (
             <div className="li-grid">
@@ -145,17 +154,17 @@ export function CuentasView({
                 const dueStatus = paid ? null : getDueStatus(dueDateObj, mKey);
                 const remain = calcFixedRemain(f, mKey, paid);
                 const isDup = dupFixedIds.has(f.id);
-                const curSym = f.currency === 'USD' ? '$' : 'S/';
+                const fCur = f.currency === 'USD' ? 'USD' : 'PEN';
 
                 return (
-                  <div key={f.id} className="li-card">
+                  <SpotlightCard key={f.id} className="li-card">
                     <div className="li-top">
                       <div className="cat-icon" style={{ background: `${cat.color}1e` }}>{cat.icon}</div>
                       <div className="li-body">
                         <div className="li-name">
                           <span>{f.name}</span>
                           {remain !== null && (
-                            <span className={`tag ${remain === 0 && paid ? 'ok' : ''}`}>
+                            <span className={`tag num ${remain === 0 && paid ? 'ok' : ''}`}>
                               {remain === 0 && paid
                                 ? '✓ Última cuota'
                                 : `${remain} ${remain === 1 ? 'pago rest.' : 'pagos rest.'}`}
@@ -165,18 +174,18 @@ export function CuentasView({
                             !f.installment.withInterest || !f.installment.tea || f.installment.tea <= 0 ? (
                               <span className="tag ok">Sin int.</span>
                             ) : (
-                              <span className="tag fixed">TEA {Number(f.installment.tea.toFixed(1))}%</span>
+                              <span className="tag fixed num">TEA {Number(f.installment.tea.toFixed(1))}%</span>
                             )
                           )}
                           {isDup && <span className="tag soon">Posible duplicado</span>}
                         </div>
-                        <div className="li-sub">
+                        <div className="li-sub num">
                           {cat.name}
                           {clamped ? ` · Vence el ${clamped} de ${MONTHS[m].substring(0, 3)}.` : ''}
-                          {f.currency === 'USD' && f.origAmount ? ` · $ ${fmt(f.origAmount)}` : ''}
-                          {f.installment && ` · Compra ${curSym} ${fmt(f.installment.principal)}`}
+                          {f.currency === 'USD' && f.origAmount ? ` · ${fmtCurrency(f.origAmount, 'USD')}` : ''}
+                          {f.installment && ` · Compra ${fmtCurrency(f.installment.principal, fCur)}`}
                           {f.installment && f.installment.totalInterest > 0
-                            ? ` · Total ${curSym} ${fmt(f.installment.totalPayable)}`
+                            ? ` · Total ${fmtCurrency(f.installment.totalPayable, fCur)}`
                             : ''}
                         </div>
                       </div>
@@ -204,7 +213,7 @@ export function CuentasView({
                       <button type="button" onClick={() => onEditFixed(f)}>Editar</button>
                       <button type="button" className="del" onClick={() => onDeleteFixed(f.id)}>Borrar</button>
                     </div>
-                  </div>
+                  </SpotlightCard>
                 );
               })}
             </div>
@@ -213,14 +222,14 @@ export function CuentasView({
       ) : (
         <>
           <div className="sum-strip">
-            <div className="sum-box">
+            <SpotlightCard className="sum-box">
               <div className="k">Yo debo</div>
-              <div className="v" style={{ color: 'var(--clay)' }}><AmountDisplay value={oweTotal} /></div>
-            </div>
-            <div className="sum-box">
+              <div className="v" style={{ color: 'var(--clay-ink)' }}><AmountDisplay value={oweTotal} /></div>
+            </SpotlightCard>
+            <SpotlightCard className="sum-box">
               <div className="k">Me deben</div>
-              <div className="v" style={{ color: 'var(--green)' }}><AmountDisplay value={owedTotal} /></div>
-            </div>
+              <div className="v" style={{ color: 'var(--green-ink)' }}><AmountDisplay value={owedTotal} /></div>
+            </SpotlightCard>
           </div>
 
           <div className="card-head" style={{ marginBottom: 10 }}>
@@ -231,14 +240,21 @@ export function CuentasView({
           </div>
 
           {visibleDebts.length === 0 ? (
-            <div className="card empty">
-              <div className="empty-text">Sin deudas registradas en este mes.</div>
+            <div className="card">
+              <EmptyState
+                icon={Handshake}
+                title="Sin deudas en este mes"
+                description="Lleva el control de lo que debes o te deben con recordatorios de vencimiento."
+                actionLabel="+ Registrar deuda"
+                actionVariant="green"
+                onAction={onNewDebt}
+              />
             </div>
           ) : (
             <div className="li-grid">
               {visibleDebts.map((d) => {
                 const isOwe = d.direction === 'owe';
-                const color = isOwe ? 'var(--clay)' : 'var(--green)';
+                const color = isOwe ? 'var(--clay-ink)' : 'var(--green-ink)';
                 const settledInMonth = isDebtSettledInMonth(d, mKey);
                 const settledLater = Boolean(d.settled && !settledInMonth);
                 const dd = d.dueDate ? parseLocalDate(d.dueDate) : null;
@@ -246,7 +262,7 @@ export function CuentasView({
                 const over = !settledInMonth && !settledLater && isOwe && diff !== null && diff < 0;
 
                 return (
-                  <div key={d.id} className={`li-card ${settledInMonth ? 'settled' : ''}`}>
+                  <SpotlightCard key={d.id} className={`li-card ${settledInMonth ? 'settled' : ''}`}>
                     <div className="li-top">
                       <div className="cat-icon" style={{ background: isOwe ? 'var(--clay-soft)' : 'var(--green-soft)' }}>
                         {isOwe ? '⬆️' : '⬇️'}
@@ -255,7 +271,7 @@ export function CuentasView({
                         <div className="li-name">
                           <span>{d.person}</span>
                           {d.currency === 'USD' && d.origAmount && (
-                            <span className="tag usd">$ {fmt(d.origAmount)}</span>
+                            <span className="tag usd num">{fmtCurrency(d.origAmount, 'USD')}</span>
                           )}
                         </div>
                         <div className="li-sub">
@@ -265,7 +281,7 @@ export function CuentasView({
                       </div>
                       <div>
                         <div className="li-amt" style={{ color }}><AmountDisplay value={d.amount} /></div>
-                        <div className="li-status">
+                        <div className="li-status num">
                           {settledInMonth ? (
                             <span className="st-paid">✓ Saldada</span>
                           ) : over ? (
@@ -295,7 +311,7 @@ export function CuentasView({
                       )}
                       <button type="button" className="del" onClick={() => onDeleteDebt(d.id)}>Borrar</button>
                     </div>
-                  </div>
+                  </SpotlightCard>
                 );
               })}
             </div>

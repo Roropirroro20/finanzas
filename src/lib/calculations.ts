@@ -535,8 +535,10 @@ export function getRecommendations(
   state: FinanceState,
   monthDate: Date,
   baseIn: number,
-  svA: AvgResult
+  svA: AvgResult,
+  privacyMode = false
 ): Recommendation[] {
+  const money = (v: number) => (privacyMode ? 'S/ ••••' : `S/ ${fmt(v)}`);
   const recs: Recommendation[] = [];
   const summary = calcMonthSummary(state, monthDate);
   const budget = state.settings.budget ?? DEFAULT_BUDGET;
@@ -598,7 +600,7 @@ export function getRecommendations(
       tone: 'info',
       icon: '🛡️',
       title: 'Fondo de emergencia sugerido',
-      text: `Entre S/ ${fmt(monthlyExp * 3)} y S/ ${fmt(monthlyExp * 6)} (3 a 6 meses de gastos). Construirlo es el primer paso antes de invertir.`,
+      text: `Entre ${money(monthlyExp * 3)} y ${money(monthlyExp * 6)} (3 a 6 meses de gastos). Construirlo es el primer paso antes de invertir.`,
     });
   }
 
@@ -606,7 +608,7 @@ export function getRecommendations(
     recs.push({
       tone: 'warn',
       icon: '💳',
-      title: `S/ ${fmt(summary.creditPending)} pendientes en tarjeta de crédito`,
+      title: `${money(summary.creditPending)} pendientes en tarjeta de crédito`,
       text: 'Paga el total antes del cierre para no generar intereses. Usa "Pagar tarjeta" para no duplicar egresos.',
     });
   }
@@ -616,7 +618,7 @@ export function getRecommendations(
     recs.push({
       tone: dr > 30 ? 'warn' : 'info',
       icon: '⬆️',
-      title: `Debes S/ ${fmt(summary.debtOwe)} en total`,
+      title: `Debes ${money(summary.debtOwe)} en total`,
       text:
         dr > 30
           ? `Equivale a ${dr}% de tu ingreso mensual. Prioriza las deudas con vencimiento más próximo.`
@@ -631,7 +633,7 @@ export function getRecommendations(
       tone: 'info',
       icon: top.icon,
       title: `Tu mayor gasto: ${top.name}`,
-      text: `S/ ${fmt(top.amount)} (${top.pct}%) este mes. Si buscas recortar, es la categoría con más margen.`,
+      text: `${money(top.amount)} (${top.pct}%) este mes. Si buscas recortar, es la categoría con más margen.`,
     });
   }
 
@@ -640,7 +642,7 @@ export function getRecommendations(
       tone: 'good',
       icon: '📈',
       title: 'Cuando tengas tu fondo listo',
-      text: `Con un ahorro estable de S/ ${fmt(svA.avg)}/mes, puedes explorar instrumentos de bajo riesgo (depósitos a plazo o fondos mutuos conservadores). Consulta siempre con un asesor certificado.`,
+      text: `Con un ahorro estable de ${money(svA.avg)}/mes, puedes explorar instrumentos de bajo riesgo (depósitos a plazo o fondos mutuos conservadores). Consulta siempre con un asesor certificado.`,
     });
   }
 
