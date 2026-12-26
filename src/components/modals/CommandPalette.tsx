@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  BookOpen,
   Calendar,
   ChevronLeft,
   ChevronRight,
+  Compass,
   CreditCard,
   Download,
   Eye,
@@ -52,6 +54,8 @@ interface CommandPaletteProps {
   onOpenMonthPicker: () => void;
   onExportPdf: () => void;
   onExportCsv: () => void;
+  onOpenGuide: () => void;
+  onStartTour: () => void;
 }
 
 function normalize(str: string): string {
@@ -76,6 +80,8 @@ export function CommandPalette({
   onOpenMonthPicker,
   onExportPdf,
   onExportCsv,
+  onOpenGuide,
+  onStartTour,
 }: CommandPaletteProps) {
   const { theme, resolvedTheme, setTheme, toggleDarkMode, privacyMode, togglePrivacyMode } =
     useAppPreferences();
@@ -142,6 +148,15 @@ export function CommandPalette({
         run: onExportPdf,
       },
       {
+        id: 'act-tour',
+        group: 'Acciones rápidas',
+        title: 'Repetir tour guiado',
+        subtitle: 'Iniciar recorrido interactivo de 6 pasos',
+        keywords: 'repetir tour guiado tutorial onboarding recorrido bienvenida',
+        icon: Compass,
+        run: onStartTour,
+      },
+      {
         id: 'act-csv',
         group: 'Acciones rápidas',
         title: 'Exportar movimientos a CSV',
@@ -203,6 +218,15 @@ export function CommandPalette({
         keywords: 'ajustes configuracion settings tema privacidad sueldo dolar',
         icon: Settings,
         run: () => onNavigate('ajustes'),
+      },
+      {
+        id: 'nav-guide',
+        group: 'Navegación',
+        title: 'Guía de uso / Ayuda',
+        subtitle: 'Video introductorio, instructivo y atajos en Ajustes',
+        keywords: 'guia uso ayuda tutorial instructivo video manual faq',
+        icon: BookOpen,
+        run: onOpenGuide,
       },
       {
         id: 'per-prev',
@@ -288,8 +312,10 @@ export function CommandPalette({
       onNewDebt,
       onNewCatGoal,
       onExportPdf,
+      onStartTour,
       onExportCsv,
       onNavigate,
+      onOpenGuide,
       onPrevMonth,
       onNextMonth,
       onGoToday,

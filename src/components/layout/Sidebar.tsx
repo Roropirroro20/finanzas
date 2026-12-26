@@ -42,7 +42,7 @@ export function Sidebar({ activeView, onSelect, onOpenCommandPalette, user }: Si
         <span>Mis Finanzas</span>
       </div>
       <div className="sb-section-lbl">Workspace</div>
-      <nav className="sb-nav">
+      <nav className="sb-nav" data-tour="nav-desktop">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const active = activeView === item.id;

@@ -4,6 +4,7 @@ import type { User } from 'firebase/auth';
 import { exportTransactionsCSV, numVal, round2 } from '../lib/format';
 import { useAppPreferences } from '../contexts/AppPreferencesContext';
 import { SegmentedControl } from '../components/ui/SegmentedControl';
+import { UserGuideSection } from '../components/guide/UserGuideSection';
 import type { FinanceSettings, FinanceState, ThemePreference } from '../types/finance';
 
 interface AjustesViewProps {
@@ -11,6 +12,7 @@ interface AjustesViewProps {
   state: FinanceState;
   onUpdateSettings: (patch: Partial<FinanceSettings>, message?: string) => Promise<boolean>;
   onExportPdf: () => void;
+  onStartTour: () => void;
   onResetAll: () => Promise<boolean>;
   onSignOut: () => Promise<void>;
   onNotify: (msg: string, tone?: 'default' | 'ok' | 'warn' | 'bad') => void;
@@ -21,6 +23,7 @@ export function AjustesView({
   state,
   onUpdateSettings,
   onExportPdf,
+  onStartTour,
   onResetAll,
   onSignOut,
   onNotify,
@@ -262,6 +265,8 @@ export function AjustesView({
           </div>
         </div>
       </section>
+
+      <UserGuideSection onStartTour={onStartTour} />
 
       <section className="card sec-block">
         <div className="card-title" style={{ marginBottom: 12 }}>Datos</div>

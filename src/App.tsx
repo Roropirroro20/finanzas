@@ -6,6 +6,7 @@ import { useMonthNav } from './hooks/useMonthNav';
 import { getCardCreditTotals, getFxRate, getMonthTx } from './lib/calculations';
 import { monthKey } from './lib/dates';
 import { exportTransactionsCSV } from './lib/format';
+import { getHasSeenTour, setHasSeenTour } from './lib/storage';
 import { EASE_OUT_EXPO } from './lib/motion';
 import { Sidebar } from './components/layout/Sidebar';
 import { TopBar } from './components/layout/TopBar';
@@ -14,6 +15,7 @@ import { Toast } from './components/layout/Toast';
 import { DashboardSkeleton } from './components/ui/DashboardSkeleton';
 import { ErrorBanner } from './components/ui/ErrorBanner';
 import { ModalSheet } from './components/ui/ModalSheet';
+import { OnboardingTour } from './components/onboarding/OnboardingTour';
 import { CommandPalette } from './components/modals/CommandPalette';
 import { MovementModal } from './components/modals/MovementModal';
 import { CardPaymentModal } from './components/modals/CardPaymentModal';
@@ -57,7 +59,11 @@ export default function App() {
   const store = useFinanceStore(notify);
   const monthNav = useMonthNav();
 
-  // Modal states
+  // Tour & Modal states
+  const [tourOpen, setTourOpen] = useState(false);
+  const [tourRunKey, setTourRunKey] = useState(0);
+  const autoTourCheckedUidRef = useRef<string | null>(null);
+
   const [cmdkOpen, setCmdkOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
@@ -77,6 +83,7 @@ export default function App() {
   useEffect(() => {
     if (!store.user) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (tourOpen) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setCmdkOpen((open) => !open);
@@ -84,7 +91,22 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [store.user]);
+  }, [store.user, tourOpen]);
+
+  // Auto-start guided tour once per signed-in user
+  useEffect(() => {
+    if (!store.authReady || store.loadingData || !store.user) return;
+    const uid = store.user.uid;
+    if (autoTourCheckedUidRef.current === uid) return;
+    autoTourCheckedUidRef.current = uid;
+    if (getHasSeenTour(uid)) return;
+
+    const timer = window.setTimeout(() => {
+      setTourRunKey((k) => k + 1);
+      setTourOpen(true);
+    }, 450);
+    return () => window.clearTimeout(timer);
+  }, [store.authReady, store.loadingData, store.user]);
 
   const navigate = useCallback((view: ViewId, categoryFilter?: string) => {
     setActiveView(view);
@@ -121,6 +143,46 @@ export default function App() {
     const ok = exportTransactionsCSV(store.state.transactions);
     notify(ok ? 'CSV descargado' : 'No hay movimientos para exportar', ok ? 'ok' : 'warn');
   }, [store.state.transactions, notify]);
+
+  const handleStartTour = useCallback(() => {
+    setCmdkOpen(false);
+    setMoreOpen(false);
+    setActiveView('inicio');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    setTourRunKey((k) => k + 1);
+    setTourOpen(true);
+  }, []);
+
+  const handleCompleteTour = useCallback(() => {
+    if (store.user?.uid) {
+      setHasSeenTour(store.user.uid, true);
+    }
+    setTourOpen(false);
+    setActiveView('inicio');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [store.user?.uid]);
+
+  const handleSkipTour = useCallback(() => {
+    if (store.user?.uid) {
+      setHasSeenTour(store.user.uid, true);
+    }
+    setTourOpen(false);
+  }, [store.user?.uid]);
+
+  const handleOpenGuide = useCallback(() => {
+    setActiveView('ajustes');
+    const tryScroll = (attempt = 0) => {
+      const el = document.getElementById('guia-de-uso');
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+      if (attempt < 8) {
+        window.setTimeout(() => tryScroll(attempt + 1), 90);
+      }
+    };
+    window.setTimeout(() => tryScroll(0), 220);
+  }, []);
 
   const monthTx = useMemo(
     () => getMonthTx(store.state.transactions, monthNav.month),
@@ -274,6 +336,7 @@ export default function App() {
                       state={store.state}
                       onUpdateSettings={store.updateSettings}
                       onExportPdf={handleExportPdf}
+                      onStartTour={handleStartTour}
                       onResetAll={store.resetAllData}
                       onSignOut={store.signOut}
                       onNotify={notify}
@@ -290,6 +353,7 @@ export default function App() {
           <button
             type="button"
             className="fab"
+            data-tour="new-movement-mobile"
             aria-label="Nuevo movimiento"
             onClick={() => setMovModal({ open: true, editing: null })}
           >
@@ -364,6 +428,8 @@ export default function App() {
           onOpenMonthPicker={() => setMonthPickerOpen(true)}
           onExportPdf={handleExportPdf}
           onExportCsv={handleExportCsv}
+          onOpenGuide={handleOpenGuide}
+          onStartTour={handleStartTour}
         />
 
         {/* Modales */}
@@ -446,6 +512,15 @@ export default function App() {
         />
 
         <Toast toast={toast} />
+
+        <OnboardingTour
+          open={tourOpen}
+          runKey={tourRunKey}
+          activeView={activeView}
+          onNavigate={setActiveView}
+          onComplete={handleCompleteTour}
+          onSkip={handleSkipTour}
+        />
       </div>
 
       {/* Reporte editorial mensual visible únicamente al imprimir / guardar PDF */}

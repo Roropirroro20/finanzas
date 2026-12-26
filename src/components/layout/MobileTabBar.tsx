@@ -21,7 +21,7 @@ export function MobileTabBar({ activeView, onSelect, onOpenMore }: MobileTabBarP
   ];
 
   return (
-    <nav className="tabbar" aria-label="Navegación móvil">
+    <nav className="tabbar" data-tour="nav-mobile" aria-label="Navegación móvil">
       {tabs.map((tab) => {
         const Icon = tab.icon;
         return (

@@ -5,6 +5,7 @@ interface SpotlightCardProps {
   className?: string;
   style?: CSSProperties;
   'aria-label'?: string;
+  'data-tour'?: string;
   children: ReactNode;
 }
 
@@ -13,6 +14,7 @@ export function SpotlightCard({
   className = '',
   style,
   'aria-label': ariaLabel,
+  'data-tour': dataTour,
   children,
 }: SpotlightCardProps) {
   const ref = useRef<HTMLElement | null>(null);
@@ -40,6 +42,7 @@ export function SpotlightCard({
       className={`spotlight-card ${className}`.trim()}
       style={style}
       aria-label={ariaLabel}
+      data-tour={dataTour}
       onMouseMove={handleMouseMove}
     >
       {children}

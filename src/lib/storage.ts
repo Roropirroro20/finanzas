@@ -77,3 +77,26 @@ export function setSavedPrivacy(enabled: boolean): void {
     // ignore private-mode storage restrictions
   }
 }
+
+export function getHasSeenTour(uid: string): boolean {
+  if (!uid) return false;
+  try {
+    return localStorage.getItem(`finanzas_has_seen_tour_${uid}`) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setHasSeenTour(uid: string, seen = true): void {
+  if (!uid) return;
+  try {
+    if (seen) {
+      localStorage.setItem(`finanzas_has_seen_tour_${uid}`, '1');
+    } else {
+      localStorage.removeItem(`finanzas_has_seen_tour_${uid}`);
+    }
+  } catch {
+    // ignore private-mode storage restrictions
+  }
+}
+

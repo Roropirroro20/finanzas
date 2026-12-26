@@ -165,7 +165,12 @@ export function InicioView({
     <div>
       {/* Fila superior Bento: Hero oscuro editorial + Salud / Disponible diario */}
       <div className="bento bento-top">
-        <SpotlightCard as="section" className="hero-card" aria-label="Balance del mes">
+        <SpotlightCard
+          as="section"
+          className="hero-card"
+          data-tour="hero-balance"
+          aria-label="Balance del mes"
+        >
           <div className="hero-top">
             <div className="hero-lbl-row">
               <span className="hero-lbl">Balance del mes</span>

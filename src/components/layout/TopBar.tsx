@@ -40,7 +40,7 @@ export function TopBar({
   return (
     <header className={`topbar ${scrolled ? 'scrolled' : ''}`}>
       <div className="topbar-inner">
-        <div className="month-nav">
+        <div className="month-nav" data-tour="month-nav">
           <button
             type="button"
             className="icon-btn"
@@ -77,6 +77,7 @@ export function TopBar({
           <button
             type="button"
             className="cmdk-trigger"
+            data-tour="cmdk-trigger"
             onClick={onOpenCommandPalette}
             aria-label="Abrir paleta de comandos (Ctrl+K)"
             title="Paleta de comandos (Ctrl+K / ⌘K)"
@@ -89,6 +90,7 @@ export function TopBar({
           <button
             type="button"
             className={`icon-btn ${privacyMode ? 'active' : ''}`}
+            data-tour="privacy-toggle"
             onClick={togglePrivacyMode}
             aria-label={privacyMode ? 'Mostrar montos' : 'Ocultar montos (modo privacidad)'}
             aria-pressed={privacyMode}
@@ -100,6 +102,7 @@ export function TopBar({
           <button
             type="button"
             className="icon-btn theme-quick-btn"
+            data-tour="theme-toggle"
             onClick={toggleDarkMode}
             aria-label={resolvedTheme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
             title={resolvedTheme === 'dark' ? 'Modo claro' : 'Modo oscuro'}
@@ -113,7 +116,12 @@ export function TopBar({
           </div>
 
           {showNewButton && (
-            <button type="button" className="new-btn-desktop" onClick={onNewMovement}>
+            <button
+              type="button"
+              className="new-btn-desktop"
+              data-tour="new-movement-desktop"
+              onClick={onNewMovement}
+            >
               <Plus size={15} strokeWidth={2.2} />
               <span>Nuevo</span>
             </button>
