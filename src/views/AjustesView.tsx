@@ -289,7 +289,7 @@ export function AjustesView({
         <div className="setting-row">
           <div>
             <div className="setting-lbl" style={{ color: 'var(--clay-ink)' }}>Borrar todos los datos</div>
-            <div className="setting-desc">Acción irreversible en tu cuenta de Firestore.</div>
+            <div className="setting-desc">Acción definitiva. Se eliminarán todos tus movimientos, metas y fijos.</div>
           </div>
           <button type="button" className="btn danger inline" onClick={handleReset}>
             <Trash2 size={14} /> Borrar
@@ -298,7 +298,7 @@ export function AjustesView({
       </section>
 
       <div className="author-legend">
-        Mis Finanzas v3 · Diseñado por <strong>Rodrigo Mendoza</strong>
+        Mis Finanzas · Diseñado por <strong>Rodrigo Mendoza</strong>
       </div>
     </div>
   );

@@ -272,8 +272,8 @@ export function useFinanceStore(notify: (msg: string, tone?: 'default' | 'ok' | 
           console.error('Error en suscripción Firestore:', err);
           setSyncStatus('offline');
           setLoadingData(false);
-          setError('Verifica tu conexión a internet o los permisos de Firestore e inténtalo nuevamente.');
-          notify('Error de conexión con Firestore', 'bad');
+          setError('Verifica tu conexión a internet o los permisos de tu cuenta e inténtalo nuevamente.');
+          notify('Error de conexión con la nube', 'bad');
         }
       );
     });
