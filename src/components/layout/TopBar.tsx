@@ -1,10 +1,13 @@
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Moon, Plus, Search, Sun } from 'lucide-react';
 import { formatMonthShort, isSameMonth } from '../../lib/dates';
+import { PILL_LAYOUT, TAP_PRIMARY, primaryInteractiveProps } from '../../lib/motion';
 import { useAppPreferences } from '../../contexts/AppPreferencesContext';
 import type { SyncStatus } from '../../types/finance';
 
 interface TopBarProps {
   month: Date;
+  monthDirection?: 1 | -1;
   scrolled: boolean;
   syncStatus: SyncStatus;
   showNewButton: boolean;
@@ -18,6 +21,7 @@ interface TopBarProps {
 
 export function TopBar({
   month,
+  monthDirection = 1,
   scrolled,
   syncStatus,
   showNewButton,
@@ -29,7 +33,9 @@ export function TopBar({
   onOpenCommandPalette,
 }: TopBarProps) {
   const { resolvedTheme, toggleDarkMode, privacyMode, togglePrivacyMode } = useAppPreferences();
+  const prefersReducedMotion = useReducedMotion();
   const isCurrent = isSameMonth(month, new Date());
+  const monthLabel = formatMonthShort(month);
   const syncLabel =
     syncStatus === 'syncing'
       ? 'Guardando...'
@@ -41,36 +47,64 @@ export function TopBar({
     <header className={`topbar ${scrolled ? 'scrolled' : ''}`}>
       <div className="topbar-inner">
         <div className="month-nav" data-tour="month-nav">
-          <button
+          <motion.button
             type="button"
             className="icon-btn"
             aria-label="Mes anterior"
             onClick={onPrevMonth}
+            whileTap={prefersReducedMotion ? undefined : TAP_PRIMARY}
           >
             <ChevronLeft size={16} strokeWidth={2} />
-          </button>
-          <button
+          </motion.button>
+          <motion.button
             type="button"
             className="month-pill"
             onClick={onOpenMonthPicker}
             title="Elegir mes"
+            whileTap={prefersReducedMotion ? undefined : TAP_PRIMARY}
           >
-            <span>{formatMonthShort(month)}</span>
+            <span className="month-pill-viewport">
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.span
+                  key={monthLabel}
+                  initial={prefersReducedMotion ? false : { opacity: 0, x: monthDirection * 10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, x: monthDirection * -10 }}
+                  transition={prefersReducedMotion ? { duration: 0 } : PILL_LAYOUT}
+                  style={{ display: 'inline-block' }}
+                >
+                  {monthLabel}
+                </motion.span>
+              </AnimatePresence>
+            </span>
             <ChevronDown size={14} strokeWidth={2} style={{ opacity: 0.6 }} />
-          </button>
-          <button
+          </motion.button>
+          <motion.button
             type="button"
             className="icon-btn"
             aria-label="Mes siguiente"
             onClick={onNextMonth}
+            whileTap={prefersReducedMotion ? undefined : TAP_PRIMARY}
           >
             <ChevronRight size={16} strokeWidth={2} />
-          </button>
-          {!isCurrent && (
-            <button type="button" className="today-btn" onClick={onGoToday}>
-              Hoy
-            </button>
-          )}
+          </motion.button>
+          <AnimatePresence initial={false}>
+            {!isCurrent && (
+              <motion.button
+                key="today-pill"
+                type="button"
+                className="today-btn"
+                onClick={onGoToday}
+                initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.9 }}
+                transition={prefersReducedMotion ? { duration: 0 } : PILL_LAYOUT}
+                whileTap={prefersReducedMotion ? undefined : TAP_PRIMARY}
+              >
+                Hoy
+              </motion.button>
+            )}
+          </AnimatePresence>
         </div>
 
         <div className="topbar-right">
@@ -87,7 +121,7 @@ export function TopBar({
             <span className="cmdk-short">Ctrl K</span>
           </button>
 
-          <button
+          <motion.button
             type="button"
             className={`icon-btn ${privacyMode ? 'active' : ''}`}
             data-tour="privacy-toggle"
@@ -95,20 +129,22 @@ export function TopBar({
             aria-label={privacyMode ? 'Mostrar montos' : 'Ocultar montos (modo privacidad)'}
             aria-pressed={privacyMode}
             title={privacyMode ? 'Mostrar montos' : 'Ocultar montos'}
+            whileTap={prefersReducedMotion ? undefined : TAP_PRIMARY}
           >
             {privacyMode ? <EyeOff size={15} strokeWidth={2} /> : <Eye size={15} strokeWidth={2} />}
-          </button>
+          </motion.button>
 
-          <button
+          <motion.button
             type="button"
             className="icon-btn theme-quick-btn"
             data-tour="theme-toggle"
             onClick={toggleDarkMode}
             aria-label={resolvedTheme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
             title={resolvedTheme === 'dark' ? 'Modo claro' : 'Modo oscuro'}
+            whileTap={prefersReducedMotion ? undefined : TAP_PRIMARY}
           >
             {resolvedTheme === 'dark' ? <Sun size={15} strokeWidth={2} /> : <Moon size={15} strokeWidth={2} />}
-          </button>
+          </motion.button>
 
           <div className="sync-pill" aria-live="polite" title={syncLabel}>
             <span className={`sync-dot ${syncStatus === 'ok' ? '' : syncStatus}`} />
@@ -116,15 +152,16 @@ export function TopBar({
           </div>
 
           {showNewButton && (
-            <button
+            <motion.button
               type="button"
               className="new-btn-desktop"
               data-tour="new-movement-desktop"
               onClick={onNewMovement}
+              {...primaryInteractiveProps(prefersReducedMotion)}
             >
               <Plus size={15} strokeWidth={2.2} />
               <span>Nuevo</span>
-            </button>
+            </motion.button>
           )}
         </div>
       </div>

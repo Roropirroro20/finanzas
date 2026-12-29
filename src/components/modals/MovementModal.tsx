@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { CATEGORIES_IN, CATEGORIES_OUT, getCat, METHODS } from '../../lib/constants';
 import {
   calcInstallmentFromTea,
@@ -11,6 +11,11 @@ import { dateStrForMonth, realMonthKey } from '../../lib/dates';
 import { getSavedMethod, setSavedMethod } from '../../lib/storage';
 import { useAppPreferences } from '../../contexts/AppPreferencesContext';
 import { fmt } from '../../lib/format';
+import {
+  ACCORDION_SPRING,
+  ACCORDION_VARIANTS,
+  primaryInteractiveProps,
+} from '../../lib/motion';
 import { ModalSheet } from '../ui/ModalSheet';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import type { Currency, InstallmentPlan, Transaction, TxType } from '../../types/finance';
@@ -48,6 +53,7 @@ export function MovementModal({
   onNotify,
 }: MovementModalProps) {
   const { fmtCurrency } = useAppPreferences();
+  const prefersReducedMotion = useReducedMotion();
   const [editId, setEditId] = useState<string | undefined>(undefined);
   const [isDup, setIsDup] = useState(false);
   const [type, setType] = useState<TxType>('out');
@@ -442,10 +448,11 @@ export function MovementModal({
                 <motion.div
                   key="inst-panel"
                   className="inst-panel"
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: 'auto' }}
-                  exit={{ opacity: 0, height: 0 }}
-                  transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                  variants={ACCORDION_VARIANTS}
+                  initial={prefersReducedMotion ? { opacity: 1 } : 'collapsed'}
+                  animate={prefersReducedMotion ? { opacity: 1 } : 'expanded'}
+                  exit={prefersReducedMotion ? { opacity: 0 } : 'collapsed'}
+                  transition={prefersReducedMotion ? { duration: 0 } : ACCORDION_SPRING}
                 >
                   <div className={termChoice === 'other' ? 'field-row' : ''}>
                     <div className="field">
@@ -671,9 +678,15 @@ export function MovementModal({
           />
         </div>
 
-        <button type="button" className="btn green" disabled={busy} onClick={handleSave}>
+        <motion.button
+          type="button"
+          className="btn green"
+          disabled={busy}
+          onClick={handleSave}
+          {...primaryInteractiveProps(prefersReducedMotion, busy)}
+        >
           {busy ? 'Guardando...' : showInstallmentPanel ? 'Guardar en cuotas' : 'Guardar'}
-        </button>
+        </motion.button>
 
         {editId && (
           <div className="btn-row">

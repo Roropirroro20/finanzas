@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { CATEGORIES_OUT, getCat } from '../../lib/constants';
 import { spentInCatMonth } from '../../lib/calculations';
 import { addMonthsKey, monthKey } from '../../lib/dates';
+import { primaryInteractiveProps } from '../../lib/motion';
 import { useAppPreferences } from '../../contexts/AppPreferencesContext';
 import { ModalSheet } from '../ui/ModalSheet';
 import type { MonthlyGoal, Transaction } from '../../types/finance';
@@ -28,6 +30,7 @@ export function CatGoalModal({
   onNotify,
 }: CatGoalModalProps) {
   const { fmtCurrency } = useAppPreferences();
+  const prefersReducedMotion = useReducedMotion();
   const [category, setCategory] = useState('comida');
   const [limit, setLimit] = useState('');
 
@@ -99,9 +102,15 @@ export function CatGoalModal({
         )}
       </div>
 
-      <button type="button" className="btn green" disabled={busy} onClick={handleSave}>
+      <motion.button
+        type="button"
+        className="btn green"
+        disabled={busy}
+        onClick={handleSave}
+        {...primaryInteractiveProps(prefersReducedMotion, busy)}
+      >
         {busy ? 'Guardando...' : 'Guardar meta'}
-      </button>
+      </motion.button>
       <button type="button" className="btn ghost" onClick={onClose}>
         Cancelar
       </button>

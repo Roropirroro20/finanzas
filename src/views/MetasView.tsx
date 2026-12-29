@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Copy, PiggyBank, Plus, Target } from 'lucide-react';
 import {
   calcCategoryGoalPacing,
@@ -10,6 +11,7 @@ import {
 import { getCat } from '../lib/constants';
 import { monthKey } from '../lib/dates';
 import { numVal, round2 } from '../lib/format';
+import { CHART_SPRING, primaryInteractiveProps, TAP_PRIMARY } from '../lib/motion';
 import { useAppPreferences } from '../contexts/AppPreferencesContext';
 import { AmountDisplay } from '../components/ui/AmountDisplay';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -46,6 +48,7 @@ export function MetasView({
   onDeleteSpecificGoal,
 }: MetasViewProps) {
   const { fmtCurrency, privacyMode } = useAppPreferences();
+  const prefersReducedMotion = useReducedMotion();
   const mKey = monthKey(monthDate);
   const catGoals = useMemo(
     () => state.monthlyGoals.filter((g) => g.month === mKey),
@@ -88,9 +91,14 @@ export function MetasView({
       <section className="sec-block">
         <div className="card-head" style={{ marginBottom: 10 }}>
           <div className="card-title">Metas de gasto del mes</div>
-          <button type="button" className="btn green inline" onClick={onNewCatGoal}>
+          <motion.button
+            type="button"
+            className="btn green inline"
+            onClick={onNewCatGoal}
+            {...primaryInteractiveProps(prefersReducedMotion)}
+          >
             <Plus size={14} /> Nueva meta
-          </button>
+          </motion.button>
         </div>
 
         {copyable.length > 0 && (
@@ -152,7 +160,12 @@ export function MetasView({
 
                   <div className="goal-bar-wrap">
                     <div className="goal-bar">
-                      <div style={{ width: `${pacing.barWidth}%`, background: barColor }} />
+                      <motion.div
+                        initial={false}
+                        animate={{ width: `${pacing.barWidth}%` }}
+                        transition={prefersReducedMotion ? { duration: 0 } : CHART_SPRING}
+                        style={{ background: barColor }}
+                      />
                     </div>
                     {pacing.isCurrentMonth && (
                       <div
@@ -232,7 +245,12 @@ export function MetasView({
           </div>
           <div className="goal-bar-wrap">
             <div className="goal-bar">
-              <div style={{ width: `${pg}%`, background: 'var(--amber)' }} />
+              <motion.div
+                initial={false}
+                animate={{ width: `${pg}%` }}
+                transition={prefersReducedMotion ? { duration: 0 } : CHART_SPRING}
+                style={{ background: 'var(--amber)' }}
+              />
             </div>
           </div>
           <div className="goal-foot">
@@ -299,7 +317,12 @@ export function MetasView({
                   </div>
                   <div className="goal-bar-wrap">
                     <div className="goal-bar">
-                      <div style={{ width: `${p}%`, background: 'var(--green)' }} />
+                      <motion.div
+                        initial={false}
+                        animate={{ width: `${p}%` }}
+                        transition={prefersReducedMotion ? { duration: 0 } : CHART_SPRING}
+                        style={{ background: 'var(--green)' }}
+                      />
                     </div>
                   </div>
                   <div className="goal-foot">
@@ -307,13 +330,30 @@ export function MetasView({
                     <span className="num">faltan {fmtCurrency(Math.max(0, g.target - g.current))}</span>
                   </div>
                   <div className="goal-actions">
-                    <button type="button" disabled={busy} onClick={() => onAdjustSpecificGoal(g.id, 50)}>
+                    <motion.button
+                      type="button"
+                      disabled={busy}
+                      whileTap={prefersReducedMotion || busy ? undefined : TAP_PRIMARY}
+                      onClick={() => onAdjustSpecificGoal(g.id, 50)}
+                    >
                       {privacyMode ? '+ Monto' : '+ S/ 50'}
-                    </button>
-                    <button type="button" disabled={busy} onClick={() => onAdjustSpecificGoal(g.id, 100)}>
+                    </motion.button>
+                    <motion.button
+                      type="button"
+                      disabled={busy}
+                      whileTap={prefersReducedMotion || busy ? undefined : TAP_PRIMARY}
+                      onClick={() => onAdjustSpecificGoal(g.id, 100)}
+                    >
                       {privacyMode ? '+ Mayor' : '+ S/ 100'}
-                    </button>
-                    <button type="button" disabled={busy} onClick={() => handleCustomAdjust(g)}>± Monto</button>
+                    </motion.button>
+                    <motion.button
+                      type="button"
+                      disabled={busy}
+                      whileTap={prefersReducedMotion || busy ? undefined : TAP_PRIMARY}
+                      onClick={() => handleCustomAdjust(g)}
+                    >
+                      ± Monto
+                    </motion.button>
                     <button type="button" onClick={() => onEditSpecificGoal(g)}>Editar</button>
                     <button type="button" className="del" onClick={() => onDeleteSpecificGoal(g.id)}>Borrar</button>
                   </div>

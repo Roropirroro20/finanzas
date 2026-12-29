@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'framer-motion';
 import { LineChart, Plus, Repeat2, Settings } from 'lucide-react';
 import { useFinanceStore } from './hooks/useFinanceStore';
 import { useMonthNav } from './hooks/useMonthNav';
@@ -7,7 +7,7 @@ import { getCardCreditTotals, getFxRate, getMonthTx } from './lib/calculations';
 import { monthKey } from './lib/dates';
 import { exportTransactionsCSV } from './lib/format';
 import { getHasSeenTour, setHasSeenTour } from './lib/storage';
-import { EASE_OUT_EXPO } from './lib/motion';
+import { EASE_OUT_EXPO, primaryInteractiveProps } from './lib/motion';
 import { Sidebar } from './components/layout/Sidebar';
 import { TopBar } from './components/layout/TopBar';
 import { MobileTabBar } from './components/layout/MobileTabBar';
@@ -43,7 +43,9 @@ import type {
 } from './types/finance';
 
 export default function App() {
+  const prefersReducedMotion = useReducedMotion();
   const [activeView, setActiveView] = useState<ViewId>('inicio');
+  const [sidebarCompact, setSidebarCompact] = useState(false);
   const [pendingCatFilter, setPendingCatFilter] = useState<string | undefined>(undefined);
   const [scrolled, setScrolled] = useState(false);
   const [toast, setToast] = useState<ToastItem | null>(null);
@@ -211,17 +213,20 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="shell">
+      <div className={`shell ${sidebarCompact ? 'sidebar-compact' : ''}`}>
         <Sidebar
           activeView={activeView}
           onSelect={(v) => navigate(v)}
           onOpenCommandPalette={() => setCmdkOpen(true)}
           user={store.user}
+          compact={sidebarCompact}
+          onToggleCompact={() => setSidebarCompact((c) => !c)}
         />
 
         <div className="main">
           <TopBar
             month={monthNav.month}
+            monthDirection={monthNav.direction}
             scrolled={scrolled}
             syncStatus={store.syncStatus}
             showNewButton={activeView !== 'ajustes'}
@@ -350,15 +355,16 @@ export default function App() {
 
         {/* Mobile FAB */}
         {activeView !== 'ajustes' && (
-          <button
+          <motion.button
             type="button"
             className="fab"
             data-tour="new-movement-mobile"
             aria-label="Nuevo movimiento"
             onClick={() => setMovModal({ open: true, editing: null })}
+            {...primaryInteractiveProps(prefersReducedMotion)}
           >
             <Plus size={24} strokeWidth={2.2} />
-          </button>
+          </motion.button>
         )}
 
         {/* Mobile Bottom Tab Bar */}
@@ -368,12 +374,13 @@ export default function App() {
           onOpenMore={() => setMoreOpen(true)}
         />
 
-        {/* Mobile Más Sheet */}
+        {/* Mobile Más Drawer */}
         <ModalSheet
           open={moreOpen}
           onClose={() => setMoreOpen(false)}
-          narrow
+          variant="drawer"
           title="Más secciones"
+          subtitle="Accesos rápidos de la app"
         >
           <div className="more-list">
             <button

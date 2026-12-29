@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Handshake, Plus, Repeat2 } from 'lucide-react';
 import {
   calcFixedRemain,
@@ -15,6 +16,7 @@ import {
 import { getCat, MONTHS } from '../lib/constants';
 import { clampDueDay, diffDays, fdShort, monthKey, parseLocalDate, todayDate } from '../lib/dates';
 import { numVal, round2 } from '../lib/format';
+import { primaryInteractiveProps, TAP_PRIMARY } from '../lib/motion';
 import { useAppPreferences } from '../contexts/AppPreferencesContext';
 import { AmountDisplay } from '../components/ui/AmountDisplay';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -50,6 +52,7 @@ export function CuentasView({
   onToggleDebt,
 }: CuentasViewProps) {
   const { fmtCurrency } = useAppPreferences();
+  const prefersReducedMotion = useReducedMotion();
   const [seg, setSeg] = useState<'fijos' | 'deudas'>('fijos');
   const mKey = monthKey(monthDate);
   const y = monthDate.getFullYear();
@@ -127,9 +130,14 @@ export function CuentasView({
 
           <div className="card-head" style={{ marginBottom: 10 }}>
             <div className="card-title">Tus gastos fijos</div>
-            <button type="button" className="btn green inline" onClick={onNewFixed}>
+            <motion.button
+              type="button"
+              className="btn green inline"
+              onClick={onNewFixed}
+              {...primaryInteractiveProps(prefersReducedMotion)}
+            >
               <Plus size={14} /> Agregar
-            </button>
+            </motion.button>
           </div>
 
           {activeFixed.length === 0 ? (
@@ -206,9 +214,15 @@ export function CuentasView({
                     </div>
                     <div className="li-actions">
                       {!paid && (
-                        <button type="button" className="primary" disabled={busy} onClick={() => onMarkFixedPaid(f.id)}>
+                        <motion.button
+                          type="button"
+                          className="primary"
+                          disabled={busy}
+                          whileTap={prefersReducedMotion || busy ? undefined : TAP_PRIMARY}
+                          onClick={() => onMarkFixedPaid(f.id)}
+                        >
                           Marcar pagado
-                        </button>
+                        </motion.button>
                       )}
                       <button type="button" onClick={() => onEditFixed(f)}>Editar</button>
                       <button type="button" className="del" onClick={() => onDeleteFixed(f.id)}>Borrar</button>
@@ -234,9 +248,14 @@ export function CuentasView({
 
           <div className="card-head" style={{ marginBottom: 10 }}>
             <div className="card-title">Registro de deudas</div>
-            <button type="button" className="btn green inline" onClick={onNewDebt}>
+            <motion.button
+              type="button"
+              className="btn green inline"
+              onClick={onNewDebt}
+              {...primaryInteractiveProps(prefersReducedMotion)}
+            >
               <Plus size={14} /> Agregar
-            </button>
+            </motion.button>
           </div>
 
           {visibleDebts.length === 0 ? (
@@ -303,9 +322,15 @@ export function CuentasView({
                         <button type="button" disabled={busy} onClick={() => onToggleDebt(d.id, false)}>Reabrir</button>
                       ) : (
                         <>
-                          <button type="button" className="primary" disabled={busy} onClick={() => onToggleDebt(d.id, true)}>
+                          <motion.button
+                            type="button"
+                            className="primary"
+                            disabled={busy}
+                            whileTap={prefersReducedMotion || busy ? undefined : TAP_PRIMARY}
+                            onClick={() => onToggleDebt(d.id, true)}
+                          >
                             Marcar saldada
-                          </button>
+                          </motion.button>
                           <button type="button" onClick={() => onEditDebt(d)}>Editar</button>
                         </>
                       )}

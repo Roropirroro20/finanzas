@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { CARD_PAY_METHODS } from '../../lib/constants';
 import { dateStrForMonth } from '../../lib/dates';
 import { getSavedCardPayMethod, setSavedCardPayMethod } from '../../lib/storage';
+import { primaryInteractiveProps } from '../../lib/motion';
 import { useAppPreferences } from '../../contexts/AppPreferencesContext';
 import { ModalSheet } from '../ui/ModalSheet';
 import type { Transaction } from '../../types/finance';
@@ -35,6 +37,7 @@ export function CardPaymentModal({
   onNotify,
 }: CardPaymentModalProps) {
   const { fmtCurrency } = useAppPreferences();
+  const prefersReducedMotion = useReducedMotion();
   const [amount, setAmount] = useState('');
   const [method, setMethod] = useState('debito');
   const [description, setDescription] = useState('');
@@ -153,9 +156,15 @@ export function CardPaymentModal({
         />
       </div>
 
-      <button type="button" className="btn green" disabled={busy} onClick={handleSave}>
+      <motion.button
+        type="button"
+        className="btn green"
+        disabled={busy}
+        onClick={handleSave}
+        {...primaryInteractiveProps(prefersReducedMotion, busy)}
+      >
         {busy ? 'Guardando...' : editing ? 'Guardar cambios' : 'Registrar pago'}
-      </button>
+      </motion.button>
 
       {editing && (
         <div className="btn-row">

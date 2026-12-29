@@ -1,5 +1,5 @@
-import { motion } from 'framer-motion';
-import { SPRING_SNAPPY } from '../../lib/motion';
+import { motion, useReducedMotion } from 'framer-motion';
+import { PILL_LAYOUT } from '../../lib/motion';
 
 export interface SegOption<T extends string> {
   value: T;
@@ -22,6 +22,7 @@ export function SegmentedControl<T extends string>({
   onChange,
   full = false,
 }: SegmentedControlProps<T>) {
+  const prefersReducedMotion = useReducedMotion();
   return (
     <div className={`seg ${full ? 'full' : ''}`} role="tablist">
       {options.map((opt) => {
@@ -40,7 +41,7 @@ export function SegmentedControl<T extends string>({
               <motion.span
                 layoutId={layoutId}
                 className="seg-pill"
-                transition={SPRING_SNAPPY}
+                transition={prefersReducedMotion ? { duration: 0 } : PILL_LAYOUT}
               />
             )}
             <span className="seg-lbl">{opt.label}</span>

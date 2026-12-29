@@ -1,17 +1,8 @@
-import { useEffect, useRef } from 'react';
-import {
-  BarController,
-  BarElement,
-  CategoryScale,
-  Chart,
-  Legend,
-  LinearScale,
-  Tooltip,
-} from 'chart.js';
+import { useId, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { fmt, fmtShort } from '../../lib/format';
+import { CHART_SPRING, EASE_OUT_EXPO, PILL_LAYOUT } from '../../lib/motion';
 import { useAppPreferences } from '../../contexts/AppPreferencesContext';
-
-Chart.register(BarController, BarElement, CategoryScale, LinearScale, Tooltip, Legend);
 
 interface CashflowBarsProps {
   labels: string[];
@@ -21,151 +12,175 @@ interface CashflowBarsProps {
 }
 
 export function CashflowBars({ labels, incomes, expenses, wide = false }: CashflowBarsProps) {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const chartRef = useRef<Chart<'bar'> | null>(null);
-  const { resolvedTheme, privacyMode } = useAppPreferences();
-  const isDark = resolvedTheme === 'dark';
+  const { privacyMode } = useAppPreferences();
+  const prefersReducedMotion = useReducedMotion();
+  const layoutScope = useId();
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const [pinnedIdx, setPinnedIdx] = useState<number | null>(null);
 
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
+  const count = labels.length;
+  if (count === 0) return null;
 
-    const incomeColor = isDark ? '#22B57D' : '#0F7A56';
-    const expenseColor = isDark ? '#EA7A5E' : '#C24D30';
-    const tickColor = isDark ? '#88988E' : '#67726B';
-    const gridColor = isDark ? '#222C26' : '#ECEFE9';
-    const legendColor = isDark ? '#B8C5BD' : '#46524A';
-    const tooltipBg = isDark ? '#1A241F' : '#141D18';
-    const tooltipBorder = isDark ? '#2F3E36' : 'rgba(255,255,255,0.08)';
+  const activeIdx = hoveredIdx ?? pinnedIdx;
+  const maxVal = Math.max(1, ...incomes, ...expenses);
+  const yTicks = [maxVal, maxVal * (2 / 3), maxVal / 3, 0];
 
-    if (chartRef.current) {
-      const chart = chartRef.current;
-      chart.data.labels = labels;
-      chart.data.datasets[0].data = incomes;
-      chart.data.datasets[0].backgroundColor = incomeColor;
-      chart.data.datasets[1].data = expenses;
-      chart.data.datasets[1].backgroundColor = expenseColor;
-      if (chart.options.plugins?.legend?.labels) {
-        chart.options.plugins.legend.labels.color = legendColor;
-      }
-      if (chart.options.plugins?.tooltip) {
-        chart.options.plugins.tooltip.backgroundColor = tooltipBg;
-        chart.options.plugins.tooltip.borderColor = tooltipBorder;
-        if (chart.options.plugins.tooltip.callbacks) {
-          chart.options.plugins.tooltip.callbacks.label = (ctx) =>
-            privacyMode
-              ? `${ctx.dataset.label}: S/ ••••`
-              : `${ctx.dataset.label}: S/ ${fmt(Number(ctx.parsed.y))}`;
-        }
-      }
-      const xScale = chart.options.scales?.x;
-      const yScale = chart.options.scales?.y;
-      if (xScale?.ticks) xScale.ticks.color = tickColor;
-      if (yScale?.ticks) {
-        yScale.ticks.color = tickColor;
-        yScale.ticks.callback = (v) => (privacyMode ? '••••' : `S/ ${fmtShort(Number(v))}`);
-      }
-      if (yScale?.grid) yScale.grid.color = gridColor;
-      chart.update('none');
-      return;
-    }
+  const activeLabel = activeIdx !== null ? labels[activeIdx] : null;
+  const activeIn = activeIdx !== null ? incomes[activeIdx] ?? 0 : 0;
+  const activeOut = activeIdx !== null ? expenses[activeIdx] ?? 0 : 0;
+  const activeNet = activeIn - activeOut;
 
-    chartRef.current = new Chart(canvas, {
-      type: 'bar',
-      data: {
-        labels,
-        datasets: [
-          {
-            label: 'Ingresos',
-            data: incomes,
-            backgroundColor: incomeColor,
-            borderRadius: 6,
-            barPercentage: 0.66,
-            categoryPercentage: 0.62,
-            maxBarThickness: 32,
-          },
-          {
-            label: 'Egresos',
-            data: expenses,
-            backgroundColor: expenseColor,
-            borderRadius: 6,
-            barPercentage: 0.66,
-            categoryPercentage: 0.62,
-            maxBarThickness: 32,
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        layout: { padding: { left: 10, right: 6, top: 6, bottom: 0 } },
-        animation: { duration: 280 },
-        plugins: {
-          legend: {
-            position: 'bottom',
-            labels: {
-              boxWidth: 8,
-              boxHeight: 8,
-              usePointStyle: true,
-              color: legendColor,
-              padding: 14,
-              font: { family: 'Inter', size: 11.5 },
-            },
-          },
-          tooltip: {
-            backgroundColor: tooltipBg,
-            borderColor: tooltipBorder,
-            borderWidth: 1,
-            padding: 10,
-            cornerRadius: 8,
-            titleColor: '#F1F5F2',
-            bodyColor: '#F1F5F2',
-            bodyFont: { family: 'IBM Plex Mono', size: 12 },
-            callbacks: {
-              label: (ctx) =>
-                privacyMode
-                  ? `${ctx.dataset.label}: S/ ••••`
-                  : `${ctx.dataset.label}: S/ ${fmt(Number(ctx.parsed.y))}`,
-            },
-          },
-        },
-        scales: {
-          x: {
-            grid: { display: false },
-            border: { display: false },
-            ticks: { color: tickColor, font: { family: 'Inter', size: 11 } },
-          },
-          y: {
-            beginAtZero: true,
-            border: { display: false },
-            grid: { color: gridColor },
-            ticks: {
-              color: tickColor,
-              padding: 6,
-              font: { family: 'IBM Plex Mono', size: 10 },
-              callback: (v) => (privacyMode ? '••••' : `S/ ${fmtShort(Number(v))}`),
-            },
-          },
-        },
-      },
-    });
-  }, [labels, incomes, expenses, isDark, privacyMode]);
-
-  useEffect(() => {
-    let active = true;
-    document.fonts?.ready.then(() => {
-      if (active) chartRef.current?.resize();
-    });
-    return () => {
-      active = false;
-      chartRef.current?.destroy();
-      chartRef.current = null;
-    };
-  }, []);
+  const handleTogglePin = (idx: number) => {
+    setPinnedIdx((prev) => (prev === idx ? null : idx));
+  };
 
   return (
-    <div className={`chart-wrap ${wide ? 'cashflow-wide' : ''}`}>
-      <canvas ref={canvasRef} />
+    <div
+      className={`cf-chart ${wide ? 'cashflow-wide' : ''}`}
+      onPointerLeave={(e) => {
+        if (e.pointerType === 'mouse') setHoveredIdx(null);
+      }}
+    >
+      <div className="cf-detail" aria-live="polite">
+        <AnimatePresence mode="wait" initial={false}>
+          {activeIdx !== null && activeLabel !== null ? (
+            <motion.div
+              key={`active-${activeIdx}`}
+              className="cf-detail-row"
+              initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+              transition={{ duration: prefersReducedMotion ? 0 : 0.16, ease: EASE_OUT_EXPO }}
+            >
+              <span className="cf-detail-month">{activeLabel}</span>
+              <span className="cf-detail-item">
+                <span className="cf-dot in" />
+                <span className="cf-k">Ing:</span>
+                <strong className={`num pos ${privacyMode ? 'amt-masked' : ''}`}>
+                  {privacyMode ? 'S/ ••••' : `S/ ${fmt(activeIn)}`}
+                </strong>
+              </span>
+              <span className="cf-detail-item">
+                <span className="cf-dot out" />
+                <span className="cf-k">Egr:</span>
+                <strong className={`num neg ${privacyMode ? 'amt-masked' : ''}`}>
+                  {privacyMode ? 'S/ ••••' : `S/ ${fmt(activeOut)}`}
+                </strong>
+              </span>
+              <span className="cf-detail-item">
+                <span className="cf-k">Neto:</span>
+                <strong
+                  className={`num ${activeNet >= 0 ? 'pos' : 'neg'} ${privacyMode ? 'amt-masked' : ''}`}
+                >
+                  {privacyMode
+                    ? 'S/ ••••'
+                    : `${activeNet >= 0 ? '+' : '−'}S/ ${fmt(Math.abs(activeNet))}`}
+                </strong>
+              </span>
+            </motion.div>
+          ) : (
+            <motion.div
+              key="idle"
+              className="cf-detail-row cf-detail-idle"
+              initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+              transition={{ duration: prefersReducedMotion ? 0 : 0.16, ease: EASE_OUT_EXPO }}
+            >
+              <span className="cf-legend-group">
+                <span className="cf-detail-item">
+                  <span className="cf-dot in" />
+                  <span className="cf-k">Ingresos</span>
+                </span>
+                <span className="cf-detail-item">
+                  <span className="cf-dot out" />
+                  <span className="cf-k">Egresos</span>
+                </span>
+              </span>
+              <span className="cf-hint">Toca un mes para ver detalle</span>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+
+      <div className="cf-body">
+        <div className="cf-y-axis" aria-hidden="true">
+          {yTicks.map((tick, idx) => (
+            <span key={idx} className={`cf-y-tick num ${privacyMode ? 'amt-masked' : ''}`}>
+              {privacyMode ? '••••' : `S/ ${fmtShort(tick)}`}
+            </span>
+          ))}
+        </div>
+
+        <div className="cf-plot">
+          <div className="cf-gridlines" aria-hidden="true">
+            {yTicks.map((_, idx) => (
+              <div key={idx} className="cf-gridline" />
+            ))}
+          </div>
+
+          <div
+            className="cf-grid"
+            style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}
+          >
+            {labels.map((label, idx) => {
+              const inc = Math.max(0, incomes[idx] ?? 0);
+              const exp = Math.max(0, expenses[idx] ?? 0);
+              const incPct = inc > 0 ? Math.max(4, (inc / maxVal) * 100) : 0;
+              const expPct = exp > 0 ? Math.max(4, (exp / maxVal) * 100) : 0;
+              const isActive = activeIdx === idx;
+              const isDimmed = activeIdx !== null && !isActive;
+
+              return (
+                <motion.button
+                  key={`${label}-${idx}`}
+                  type="button"
+                  className={`cf-col${isActive ? ' is-active' : ''}`}
+                  aria-label={`${label}: ingresos ${privacyMode ? 'oculto' : `S/ ${fmt(inc)}`}, egresos ${privacyMode ? 'oculto' : `S/ ${fmt(exp)}`}`}
+                  aria-pressed={pinnedIdx === idx}
+                  animate={{ opacity: isDimmed ? 0.38 : 1 }}
+                  transition={prefersReducedMotion ? { duration: 0 } : CHART_SPRING}
+                  onPointerEnter={(e) => {
+                    if (e.pointerType === 'mouse') setHoveredIdx(idx);
+                  }}
+                  onFocus={() => setHoveredIdx(idx)}
+                  onBlur={() => setHoveredIdx(null)}
+                  onClick={() => handleTogglePin(idx)}
+                >
+                  {isActive && (
+                    <motion.span
+                      layoutId={`cf-active-col-${layoutScope}`}
+                      className="cf-col-active-bg"
+                      transition={prefersReducedMotion ? { duration: 0 } : PILL_LAYOUT}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <motion.span
+                    className="cf-bars-pair"
+                    style={{ transformOrigin: 'bottom center' }}
+                    animate={{ scale: isActive ? 1.05 : 1 }}
+                    transition={prefersReducedMotion ? { duration: 0 } : CHART_SPRING}
+                  >
+                    <motion.span
+                      className="cf-bar in"
+                      initial={prefersReducedMotion ? { height: `${incPct}%` } : { height: '0%' }}
+                      animate={{ height: `${incPct}%` }}
+                      transition={prefersReducedMotion ? { duration: 0 } : CHART_SPRING}
+                    />
+                    <motion.span
+                      className="cf-bar out"
+                      initial={prefersReducedMotion ? { height: `${expPct}%` } : { height: '0%' }}
+                      animate={{ height: `${expPct}%` }}
+                      transition={prefersReducedMotion ? { duration: 0 } : CHART_SPRING}
+                    />
+                  </motion.span>
+                  <span className="cf-lbl">{label}</span>
+                </motion.button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

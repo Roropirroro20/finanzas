@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Download, FileText, LogOut, Trash2 } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { ChevronDown, Download, FileText, LogOut, Trash2 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import { exportTransactionsCSV, numVal, round2 } from '../lib/format';
+import { ACCORDION_SPRING, ACCORDION_VARIANTS } from '../lib/motion';
 import { useAppPreferences } from '../contexts/AppPreferencesContext';
 import { SegmentedControl } from '../components/ui/SegmentedControl';
 import { UserGuideSection } from '../components/guide/UserGuideSection';
@@ -29,7 +31,10 @@ export function AjustesView({
   onNotify,
 }: AjustesViewProps) {
   const { theme, setTheme, privacyMode, togglePrivacyMode } = useAppPreferences();
+  const prefersReducedMotion = useReducedMotion();
   const [imgFailed, setImgFailed] = useState(false);
+  const [paramsOpen, setParamsOpen] = useState(true);
+  const [dataOpen, setDataOpen] = useState(true);
   const [sueldo, setSueldo] = useState(String(state.settings.sueldo || 1025));
   const [opening, setOpening] = useState(String(numVal(state.settings.openingBalance)));
   const [fx, setFx] = useState(String(state.settings.fxRate || 3.75));
@@ -175,131 +180,191 @@ export function AjustesView({
       </section>
 
       <section className="card sec-block">
-        <div className="card-title" style={{ marginBottom: 12 }}>Parámetros financieros</div>
+        <button
+          type="button"
+          className="sec-acc-head"
+          aria-expanded={paramsOpen}
+          aria-controls="settings-params-panel"
+          onClick={() => setParamsOpen((prev) => !prev)}
+        >
+          <span className="card-title">Parámetros financieros</span>
+          <motion.span
+            className="sec-acc-chevron"
+            animate={{ rotate: paramsOpen ? 180 : 0 }}
+            transition={prefersReducedMotion ? { duration: 0 } : ACCORDION_SPRING}
+            aria-hidden="true"
+          >
+            <ChevronDown size={16} />
+          </motion.span>
+        </button>
 
-        <div className="setting-row">
-          <div>
-            <div className="setting-lbl">Sueldo mensual referencial</div>
-            <div className="setting-desc">Base para proyecciones y meta general de ahorro.</div>
-          </div>
-          <div className="setting-input-wrap">
-            <span className="num" style={{ color: 'var(--muted)' }}>S/</span>
-            <input
-              type={privacyMode ? 'password' : 'number'}
-              className="setting-input"
-              min="0"
-              step="50"
-              inputMode="decimal"
-              value={sueldo}
-              onChange={(e) => setSueldo(e.target.value)}
-              onBlur={saveSueldo}
-              onKeyDown={(e) => { if (e.key === 'Enter') saveSueldo(); }}
-            />
-          </div>
-        </div>
+        <AnimatePresence initial={false}>
+          {paramsOpen && (
+            <motion.div
+              id="settings-params-panel"
+              className="sec-acc-panel"
+              initial="collapsed"
+              animate="expanded"
+              exit="collapsed"
+              variants={ACCORDION_VARIANTS}
+              transition={prefersReducedMotion ? { duration: 0 } : ACCORDION_SPRING}
+            >
+              <div className="setting-row">
+                <div>
+                  <div className="setting-lbl">Sueldo mensual referencial</div>
+                  <div className="setting-desc">Base para proyecciones y meta general de ahorro.</div>
+                </div>
+                <div className="setting-input-wrap">
+                  <span className="num" style={{ color: 'var(--muted)' }}>S/</span>
+                  <input
+                    type={privacyMode ? 'password' : 'number'}
+                    className="setting-input"
+                    min="0"
+                    step="50"
+                    inputMode="decimal"
+                    value={sueldo}
+                    onChange={(e) => setSueldo(e.target.value)}
+                    onBlur={saveSueldo}
+                    onKeyDown={(e) => { if (e.key === 'Enter') saveSueldo(); }}
+                  />
+                </div>
+              </div>
 
-        <div className="setting-row">
-          <div>
-            <div className="setting-lbl">Saldo inicial histórico</div>
-            <div className="setting-desc">
-              Dinero previo al uso de la app. Se refleja en tu acumulado histórico sin alterar el balance mensual.
-            </div>
-          </div>
-          <div className="setting-input-wrap">
-            <span className="num" style={{ color: 'var(--muted)' }}>S/</span>
-            <input
-              type={privacyMode ? 'password' : 'number'}
-              className="setting-input"
-              step="0.01"
-              inputMode="decimal"
-              placeholder="0"
-              value={opening}
-              onChange={(e) => setOpening(e.target.value)}
-              onBlur={saveOpening}
-              onKeyDown={(e) => { if (e.key === 'Enter') saveOpening(); }}
-            />
-          </div>
-        </div>
+              <div className="setting-row">
+                <div>
+                  <div className="setting-lbl">Saldo inicial histórico</div>
+                  <div className="setting-desc">
+                    Dinero previo al uso de la app. Se refleja en tu acumulado histórico sin alterar el balance mensual.
+                  </div>
+                </div>
+                <div className="setting-input-wrap">
+                  <span className="num" style={{ color: 'var(--muted)' }}>S/</span>
+                  <input
+                    type={privacyMode ? 'password' : 'number'}
+                    className="setting-input"
+                    step="0.01"
+                    inputMode="decimal"
+                    placeholder="0"
+                    value={opening}
+                    onChange={(e) => setOpening(e.target.value)}
+                    onBlur={saveOpening}
+                    onKeyDown={(e) => { if (e.key === 'Enter') saveOpening(); }}
+                  />
+                </div>
+              </div>
 
-        <div className="setting-row">
-          <div>
-            <div className="setting-lbl">Tipo de cambio (USD → PEN)</div>
-            <div className="setting-desc">1 dólar equivale a este monto en soles al registrar o pagar en USD.</div>
-          </div>
-          <div className="setting-input-wrap">
-            <span className="num" style={{ color: 'var(--muted)' }}>S/</span>
-            <input
-              type="number"
-              className="setting-input"
-              min="1"
-              step="0.01"
-              inputMode="decimal"
-              value={fx}
-              onChange={(e) => setFx(e.target.value)}
-              onBlur={saveFx}
-              onKeyDown={(e) => { if (e.key === 'Enter') saveFx(); }}
-            />
-          </div>
-        </div>
+              <div className="setting-row">
+                <div>
+                  <div className="setting-lbl">Tipo de cambio (USD → PEN)</div>
+                  <div className="setting-desc">1 dólar equivale a este monto en soles al registrar o pagar en USD.</div>
+                </div>
+                <div className="setting-input-wrap">
+                  <span className="num" style={{ color: 'var(--muted)' }}>S/</span>
+                  <input
+                    type="number"
+                    className="setting-input"
+                    min="1"
+                    step="0.01"
+                    inputMode="decimal"
+                    value={fx}
+                    onChange={(e) => setFx(e.target.value)}
+                    onBlur={saveFx}
+                    onKeyDown={(e) => { if (e.key === 'Enter') saveFx(); }}
+                  />
+                </div>
+              </div>
 
-        <div className="setting-row">
-          <div>
-            <div className="setting-lbl">% de ahorro objetivo</div>
-            <div className="setting-desc">Define tu meta mensual (regla sugerida 50/30/20).</div>
-          </div>
-          <div className="setting-input-wrap">
-            <input
-              type="number"
-              className="setting-input"
-              style={{ width: 82 }}
-              min="1"
-              max="90"
-              step="1"
-              inputMode="numeric"
-              value={savingsPct}
-              onChange={(e) => setSavingsPct(e.target.value)}
-              onBlur={saveSavings}
-              onKeyDown={(e) => { if (e.key === 'Enter') saveSavings(); }}
-            />
-            <span className="num" style={{ color: 'var(--muted)' }}>%</span>
-          </div>
-        </div>
+              <div className="setting-row">
+                <div>
+                  <div className="setting-lbl">% de ahorro objetivo</div>
+                  <div className="setting-desc">Define tu meta mensual (regla sugerida 50/30/20).</div>
+                </div>
+                <div className="setting-input-wrap">
+                  <input
+                    type="number"
+                    className="setting-input"
+                    style={{ width: 82 }}
+                    min="1"
+                    max="90"
+                    step="1"
+                    inputMode="numeric"
+                    value={savingsPct}
+                    onChange={(e) => setSavingsPct(e.target.value)}
+                    onBlur={saveSavings}
+                    onKeyDown={(e) => { if (e.key === 'Enter') saveSavings(); }}
+                  />
+                  <span className="num" style={{ color: 'var(--muted)' }}>%</span>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </section>
 
       <UserGuideSection onStartTour={onStartTour} />
 
       <section className="card sec-block">
-        <div className="card-title" style={{ marginBottom: 12 }}>Datos</div>
+        <button
+          type="button"
+          className="sec-acc-head"
+          aria-expanded={dataOpen}
+          aria-controls="settings-data-panel"
+          onClick={() => setDataOpen((prev) => !prev)}
+        >
+          <span className="card-title">Datos</span>
+          <motion.span
+            className="sec-acc-chevron"
+            animate={{ rotate: dataOpen ? 180 : 0 }}
+            transition={prefersReducedMotion ? { duration: 0 } : ACCORDION_SPRING}
+            aria-hidden="true"
+          >
+            <ChevronDown size={16} />
+          </motion.span>
+        </button>
 
-        <div className="setting-row" style={{ cursor: 'pointer' }} onClick={onExportPdf}>
-          <div>
-            <div className="setting-lbl">Exportar reporte mensual (PDF)</div>
-            <div className="setting-desc">Genera una vista A4 editorial del mes actual lista para guardar como PDF.</div>
-          </div>
-          <button type="button" className="btn secondary inline" onClick={(e) => { e.stopPropagation(); onExportPdf(); }}>
-            <FileText size={14} /> Imprimir / PDF
-          </button>
-        </div>
+        <AnimatePresence initial={false}>
+          {dataOpen && (
+            <motion.div
+              id="settings-data-panel"
+              className="sec-acc-panel"
+              initial="collapsed"
+              animate="expanded"
+              exit="collapsed"
+              variants={ACCORDION_VARIANTS}
+              transition={prefersReducedMotion ? { duration: 0 } : ACCORDION_SPRING}
+            >
+              <div className="setting-row" style={{ cursor: 'pointer' }} onClick={onExportPdf}>
+                <div>
+                  <div className="setting-lbl">Exportar reporte mensual (PDF)</div>
+                  <div className="setting-desc">Genera una vista A4 editorial del mes actual lista para guardar como PDF.</div>
+                </div>
+                <button type="button" className="btn secondary inline" onClick={(e) => { e.stopPropagation(); onExportPdf(); }}>
+                  <FileText size={14} /> Imprimir / PDF
+                </button>
+              </div>
 
-        <div className="setting-row" style={{ cursor: 'pointer' }} onClick={handleExport}>
-          <div>
-            <div className="setting-lbl">Exportar a CSV</div>
-            <div className="setting-desc">Descarga tus movimientos con moneda original, tipo de cambio y pagos TC.</div>
-          </div>
-          <button type="button" className="btn secondary inline" onClick={(e) => { e.stopPropagation(); handleExport(); }}>
-            <Download size={14} /> Descargar
-          </button>
-        </div>
+              <div className="setting-row" style={{ cursor: 'pointer' }} onClick={handleExport}>
+                <div>
+                  <div className="setting-lbl">Exportar a CSV</div>
+                  <div className="setting-desc">Descarga tus movimientos con moneda original, tipo de cambio y pagos TC.</div>
+                </div>
+                <button type="button" className="btn secondary inline" onClick={(e) => { e.stopPropagation(); handleExport(); }}>
+                  <Download size={14} /> Descargar
+                </button>
+              </div>
 
-        <div className="setting-row">
-          <div>
-            <div className="setting-lbl" style={{ color: 'var(--clay-ink)' }}>Borrar todos los datos</div>
-            <div className="setting-desc">Acción definitiva. Se eliminarán todos tus movimientos, metas y fijos.</div>
-          </div>
-          <button type="button" className="btn danger inline" onClick={handleReset}>
-            <Trash2 size={14} /> Borrar
-          </button>
-        </div>
+              <div className="setting-row">
+                <div>
+                  <div className="setting-lbl" style={{ color: 'var(--clay-ink)' }}>Borrar todos los datos</div>
+                  <div className="setting-desc">Acción definitiva. Se eliminarán todos tus movimientos, metas y fijos.</div>
+                </div>
+                <button type="button" className="btn danger inline" onClick={handleReset}>
+                  <Trash2 size={14} /> Borrar
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </section>
 
       <div className="author-legend">

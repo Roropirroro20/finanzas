@@ -25,7 +25,7 @@ import {
   Target,
 } from 'lucide-react';
 import { useAppPreferences } from '../../contexts/AppPreferencesContext';
-import { SPRING_MODAL } from '../../lib/motion';
+import { DRAWER_BACKDROP, DRAWER_OVERLAY } from '../../lib/motion';
 import type { ViewId } from '../../types/finance';
 
 interface CommandAction {
@@ -413,10 +413,10 @@ export function CommandPalette({
       {open && (
         <motion.div
           className="cmdk-backdrop"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.14 }}
+          initial={DRAWER_BACKDROP.initial}
+          animate={DRAWER_BACKDROP.animate}
+          exit={DRAWER_BACKDROP.exit}
+          transition={DRAWER_BACKDROP.transition}
           onClick={(e) => {
             if (e.target === e.currentTarget) onClose();
           }}
@@ -427,8 +427,8 @@ export function CommandPalette({
             aria-label="Paleta de comandos"
             className="cmdk-dialog"
             initial={{ opacity: 0, y: -12, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1, transition: SPRING_MODAL }}
-            exit={{ opacity: 0, y: -6, scale: 0.98, transition: { duration: 0.12 } }}
+            animate={{ opacity: 1, y: 0, scale: 1, transition: DRAWER_OVERLAY.transition }}
+            exit={{ opacity: 0, y: -6, scale: 0.98, transition: { duration: 0.14 } }}
             onKeyDown={handleKeyDown}
           >
             <div className="cmdk-input-wrap">

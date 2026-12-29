@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { FileText, Sparkles } from 'lucide-react';
 import {
   avgRecent,
@@ -6,6 +7,7 @@ import {
   getTwelveMonthCumulative,
 } from '../lib/calculations';
 import { numVal } from '../lib/format';
+import { primaryInteractiveProps } from '../lib/motion';
 import { useAppPreferences } from '../contexts/AppPreferencesContext';
 import { AmountDisplay } from '../components/ui/AmountDisplay';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -21,6 +23,7 @@ interface AnalisisViewProps {
 
 export function AnalisisView({ state, monthDate, onExportPdf }: AnalisisViewProps) {
   const { fmtCurrency, privacyMode } = useAppPreferences();
+  const prefersReducedMotion = useReducedMotion();
   const inA = useMemo(() => avgRecent(state, monthDate, 'in'), [state, monthDate]);
   const svA = useMemo(() => avgRecent(state, monthDate, 'save'), [state, monthDate]);
   const baseIn = inA.n > 0 ? inA.avg : numVal(state.settings.sueldo);
@@ -37,9 +40,14 @@ export function AnalisisView({ state, monthDate, onExportPdf }: AnalisisViewProp
           <div className="view-eyebrow">Proyección y recomendaciones</div>
           <h1 className="view-title">Análisis</h1>
         </div>
-        <button type="button" className="btn secondary inline" onClick={onExportPdf}>
+        <motion.button
+          type="button"
+          className="btn secondary inline"
+          onClick={onExportPdf}
+          {...primaryInteractiveProps(prefersReducedMotion)}
+        >
           <FileText size={14} strokeWidth={2} /> Exportar PDF
-        </button>
+        </motion.button>
       </div>
 
       <div className="bento bento-two">

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { fmt } from '../../lib/format';
+import { primaryInteractiveProps } from '../../lib/motion';
 import { ModalSheet } from '../ui/ModalSheet';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import type { Currency, SpecificGoal } from '../../types/finance';
@@ -24,6 +26,7 @@ export function GoalModal({
   onSave,
   onNotify,
 }: GoalModalProps) {
+  const prefersReducedMotion = useReducedMotion();
   const [name, setName] = useState('');
   const [currency, setCurrency] = useState<Currency>('PEN');
   const [target, setTarget] = useState('');
@@ -130,9 +133,15 @@ export function GoalModal({
         </div>
       )}
 
-      <button type="button" className="btn green" disabled={busy} onClick={handleSave}>
+      <motion.button
+        type="button"
+        className="btn green"
+        disabled={busy}
+        onClick={handleSave}
+        {...primaryInteractiveProps(prefersReducedMotion, busy)}
+      >
         {busy ? 'Guardando...' : 'Guardar meta'}
-      </button>
+      </motion.button>
       <button type="button" className="btn ghost" onClick={onClose}>
         Cancelar
       </button>

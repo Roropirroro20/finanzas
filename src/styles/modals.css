@@ -38,6 +38,23 @@
   }
 }
 
+.modal-bg.is-drawer {
+  align-items: stretch;
+  justify-content: flex-end;
+  padding: 0;
+}
+.modal-sheet.drawer-right {
+  width: min(320px, 86vw);
+  max-width: min(320px, 86vw);
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 20px 0 0 20px;
+  border-right: none;
+  padding: max(22px, env(safe-area-inset-top)) 18px max(22px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+}
+
 .modal-handle {
   height: 22px;
   margin: -10px 0 8px;
@@ -391,12 +408,27 @@
   transform: scale(0.96);
 }
 .month-cell.active {
-  background: var(--accent-solid);
+  background: transparent;
   border-color: var(--accent-solid);
   color: var(--accent-solid-ink);
 }
+.month-cell-active-bg {
+  position: absolute;
+  inset: -1px;
+  border-radius: 10px;
+  background: var(--accent-solid);
+  border: 1px solid var(--accent-solid);
+  z-index: 0;
+  pointer-events: none;
+}
+.month-cell-lbl {
+  position: relative;
+  z-index: 1;
+}
 .month-cell.has-data::after {
   content: '';
+  position: relative;
+  z-index: 1;
   display: block;
   width: 4.5px;
   height: 4.5px;

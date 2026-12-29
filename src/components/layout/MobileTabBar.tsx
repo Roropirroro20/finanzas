@@ -1,6 +1,6 @@
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { LayoutGrid, List, Target, MoreHorizontal } from 'lucide-react';
-import { SPRING_SNAPPY } from '../../lib/motion';
+import { PILL_LAYOUT } from '../../lib/motion';
 import type { ViewId } from '../../types/finance';
 
 interface MobileTabBarProps {
@@ -12,6 +12,7 @@ interface MobileTabBarProps {
 const MORE_VIEWS: ViewId[] = ['cuentas', 'analisis', 'ajustes'];
 
 export function MobileTabBar({ activeView, onSelect, onOpenMore }: MobileTabBarProps) {
+  const prefersReducedMotion = useReducedMotion();
   const isMore = MORE_VIEWS.includes(activeView);
   const tabs: Array<{ key: string; label: string; icon: typeof LayoutGrid; active: boolean; action: () => void }> = [
     { key: 'inicio', label: 'Inicio', icon: LayoutGrid, active: activeView === 'inicio', action: () => onSelect('inicio') },
@@ -35,7 +36,7 @@ export function MobileTabBar({ activeView, onSelect, onOpenMore }: MobileTabBarP
               <motion.span
                 layoutId="tab-active-line"
                 className="tab-active-line"
-                transition={SPRING_SNAPPY}
+                transition={prefersReducedMotion ? { duration: 0 } : PILL_LAYOUT}
               />
             )}
             <Icon size={18} strokeWidth={1.85} />

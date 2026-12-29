@@ -11,7 +11,11 @@ import {
   Layers,
   Target,
 } from 'lucide-react';
-import { EASE_OUT_EXPO } from '../../lib/motion';
+import {
+  ACCORDION_SPRING,
+  ACCORDION_VARIANTS,
+  primaryInteractiveProps,
+} from '../../lib/motion';
 import { HelpVideoCard } from './HelpVideoCard';
 
 interface GuideTopic {
@@ -127,10 +131,15 @@ export function UserGuideSection({ onStartTour }: UserGuideSectionProps) {
             Repasa cada herramienta o vuelve a abrir el recorrido interactivo cuando lo necesites.
           </div>
         </div>
-        <button type="button" className="btn green inline guide-tour-btn" onClick={onStartTour}>
+        <motion.button
+          type="button"
+          className="btn green inline guide-tour-btn"
+          onClick={onStartTour}
+          {...primaryInteractiveProps(prefersReducedMotion)}
+        >
           <Compass size={15} strokeWidth={2} />
           <span>Repetir tour guiado</span>
-        </button>
+        </motion.button>
       </div>
 
       <HelpVideoCard />
@@ -167,18 +176,11 @@ export function UserGuideSection({ onStartTour }: UserGuideSectionProps) {
                   <motion.div
                     id={panelId}
                     className="guide-acc-panel"
-                    initial={prefersReducedMotion ? { opacity: 1 } : { height: 0, opacity: 0 }}
-                    animate={
-                      prefersReducedMotion
-                        ? { opacity: 1 }
-                        : { height: 'auto', opacity: 1 }
-                    }
-                    exit={prefersReducedMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
-                    transition={
-                      prefersReducedMotion
-                        ? { duration: 0 }
-                        : { duration: 0.24, ease: EASE_OUT_EXPO }
-                    }
+                    variants={ACCORDION_VARIANTS}
+                    initial={prefersReducedMotion ? { opacity: 1 } : 'collapsed'}
+                    animate={prefersReducedMotion ? { opacity: 1 } : 'expanded'}
+                    exit={prefersReducedMotion ? { opacity: 0 } : 'collapsed'}
+                    transition={prefersReducedMotion ? { duration: 0 } : ACCORDION_SPRING}
                   >
                     <div className="guide-acc-body">
                       <p className="guide-acc-summary">{topic.summary}</p>

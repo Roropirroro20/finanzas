@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { CATEGORIES_OUT, METHODS } from '../../lib/constants';
 import { clampDueDay } from '../../lib/dates';
 import { fmt } from '../../lib/format';
+import { primaryInteractiveProps } from '../../lib/motion';
 import { ModalSheet } from '../ui/ModalSheet';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import type { Currency, FixedExpense } from '../../types/finance';
@@ -26,6 +28,7 @@ export function FixedModal({
   onSave,
   onNotify,
 }: FixedModalProps) {
+  const prefersReducedMotion = useReducedMotion();
   const [name, setName] = useState('');
   const [currency, setCurrency] = useState<Currency>('PEN');
   const [amount, setAmount] = useState('');
@@ -208,9 +211,15 @@ export function FixedModal({
         </div>
       </div>
 
-      <button type="button" className="btn green" disabled={busy} onClick={handleSave}>
+      <motion.button
+        type="button"
+        className="btn green"
+        disabled={busy}
+        onClick={handleSave}
+        {...primaryInteractiveProps(prefersReducedMotion, busy)}
+      >
         {busy ? 'Guardando...' : 'Guardar'}
-      </button>
+      </motion.button>
       <button type="button" className="btn ghost" onClick={onClose}>
         Cancelar
       </button>

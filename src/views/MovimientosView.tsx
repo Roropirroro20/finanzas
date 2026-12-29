@@ -1,11 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
-import { Inbox, Search, SlidersHorizontal, X } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { ChevronDown, Inbox, Search, SlidersHorizontal, X } from 'lucide-react';
 import { ALL_CATS, CATEGORIES_IN, CATEGORIES_OUT, getCat, getMethod, METHODS } from '../lib/constants';
 import { getMonthTx, isRealFlow } from '../lib/calculations';
 import { fdLong } from '../lib/dates';
 import { numVal, round2 } from '../lib/format';
-import { EASE_OUT_EXPO } from '../lib/motion';
+import {
+  ACCORDION_SPRING,
+  ACCORDION_VARIANTS,
+  PILL_LAYOUT,
+  TAP_PRIMARY,
+} from '../lib/motion';
 import { AmountDisplay } from '../components/ui/AmountDisplay';
 import { EmptyState } from '../components/ui/EmptyState';
 import { MovementRow } from '../components/ui/MovementRow';
@@ -33,11 +38,13 @@ export function MovimientosView({
   onEditTx,
   onDeleteTx,
 }: MovimientosViewProps) {
+  const prefersReducedMotion = useReducedMotion();
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
   const [catFilter, setCatFilter] = useState<string>('all');
   const [methodFilter, setMethodFilter] = useState<string>('all');
   const [query, setQuery] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [collapsedDays, setCollapsedDays] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     if (initialCategory) {
@@ -101,6 +108,10 @@ export function MovimientosView({
     setQuery('');
   };
 
+  const toggleDay = (date: string) => {
+    setCollapsedDays((prev) => ({ ...prev, [date]: !prev[date] }));
+  };
+
   return (
     <div>
       <div className="view-head">
@@ -155,16 +166,17 @@ export function MovimientosView({
                 { value: 'out', label: 'Egresos', tone: 'out' },
               ]}
             />
-            <button
+            <motion.button
               type="button"
               className={`filter-toggle-btn ${filtersOpen || chipFilterCount > 0 ? 'active' : ''}`}
               aria-expanded={filtersOpen}
               onClick={() => setFiltersOpen((o) => !o)}
+              whileTap={prefersReducedMotion ? undefined : TAP_PRIMARY}
             >
               <SlidersHorizontal size={14} strokeWidth={2} />
               <span>Filtros</span>
               {chipFilterCount > 0 && <span className="filter-badge">{chipFilterCount}</span>}
-            </button>
+            </motion.button>
           </div>
         </div>
 
@@ -173,10 +185,11 @@ export function MovimientosView({
             <motion.div
               key="mov-filters-panel"
               className="filter-panel"
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+              variants={ACCORDION_VARIANTS}
+              initial={prefersReducedMotion ? { opacity: 1 } : 'collapsed'}
+              animate={prefersReducedMotion ? { opacity: 1 } : 'expanded'}
+              exit={prefersReducedMotion ? { opacity: 0 } : 'collapsed'}
+              transition={prefersReducedMotion ? { duration: 0 } : ACCORDION_SPRING}
             >
               <div className="filter-group-lbl">Categoría</div>
               <div className="chips">
@@ -185,7 +198,14 @@ export function MovimientosView({
                   className={`chip ${catFilter === 'all' ? 'active' : ''}`}
                   onClick={() => setCatFilter('all')}
                 >
-                  Todas
+                  {catFilter === 'all' && (
+                    <motion.span
+                      layoutId="mov-cat-pill"
+                      className="chip-active-bg"
+                      transition={prefersReducedMotion ? { duration: 0 } : PILL_LAYOUT}
+                    />
+                  )}
+                  <span className="chip-lbl">Todas</span>
                 </button>
                 {cats.map((c) => (
                   <button
@@ -194,8 +214,15 @@ export function MovimientosView({
                     className={`chip ${catFilter === c.id ? 'active' : ''}`}
                     onClick={() => setCatFilter(c.id)}
                   >
-                    <span>{c.icon}</span>
-                    <span>{c.name}</span>
+                    {catFilter === c.id && (
+                      <motion.span
+                        layoutId="mov-cat-pill"
+                        className="chip-active-bg"
+                        transition={prefersReducedMotion ? { duration: 0 } : PILL_LAYOUT}
+                      />
+                    )}
+                    <span className="chip-lbl">{c.icon}</span>
+                    <span className="chip-lbl">{c.name}</span>
                   </button>
                 ))}
               </div>
@@ -207,7 +234,14 @@ export function MovimientosView({
                   className={`chip ${methodFilter === 'all' ? 'active' : ''}`}
                   onClick={() => setMethodFilter('all')}
                 >
-                  Todos
+                  {methodFilter === 'all' && (
+                    <motion.span
+                      layoutId="mov-method-pill"
+                      className="chip-active-bg"
+                      transition={prefersReducedMotion ? { duration: 0 } : PILL_LAYOUT}
+                    />
+                  )}
+                  <span className="chip-lbl">Todos</span>
                 </button>
                 {METHODS.map((m) => (
                   <button
@@ -216,8 +250,15 @@ export function MovimientosView({
                     className={`chip ${methodFilter === m.id ? 'active' : ''}`}
                     onClick={() => setMethodFilter(m.id)}
                   >
-                    <span>{m.icon}</span>
-                    <span>{m.name}</span>
+                    {methodFilter === m.id && (
+                      <motion.span
+                        layoutId="mov-method-pill"
+                        className="chip-active-bg"
+                        transition={prefersReducedMotion ? { duration: 0 } : PILL_LAYOUT}
+                      />
+                    )}
+                    <span className="chip-lbl">{m.icon}</span>
+                    <span className="chip-lbl">{m.name}</span>
                   </button>
                 ))}
               </div>
@@ -263,17 +304,46 @@ export function MovimientosView({
                   0
                 )
               );
+              const isCollapsed = Boolean(collapsedDays[date]);
               return (
-                <div key={date}>
-                  <div className="mov-day">
-                    <span className="num">{fdLong(date)}</span>
+                <div key={date} className="mov-day-group">
+                  <button
+                    type="button"
+                    className="mov-day mov-day-btn"
+                    aria-expanded={!isCollapsed}
+                    onClick={() => toggleDay(date)}
+                  >
+                    <span className="mov-day-left">
+                      <ChevronDown
+                        size={14}
+                        strokeWidth={2}
+                        className={`mov-day-chevron ${isCollapsed ? 'collapsed' : ''}`}
+                        aria-hidden="true"
+                      />
+                      <span className="num">{fdLong(date)}</span>
+                      <span className="mov-day-count num">{items.length}</span>
+                    </span>
                     <span className="dt">
                       <AmountDisplay value={dayTotal} signed showPlus />
                     </span>
-                  </div>
-                  {items.map((tx) => (
-                    <MovementRow key={tx.id} tx={tx} onEdit={onEditTx} onDelete={onDeleteTx} />
-                  ))}
+                  </button>
+                  <AnimatePresence initial={false}>
+                    {!isCollapsed && (
+                      <motion.div
+                        key={`${date}-rows`}
+                        className="mov-day-rows"
+                        variants={ACCORDION_VARIANTS}
+                        initial={prefersReducedMotion ? { opacity: 1 } : 'collapsed'}
+                        animate={prefersReducedMotion ? { opacity: 1 } : 'expanded'}
+                        exit={prefersReducedMotion ? { opacity: 0 } : 'collapsed'}
+                        transition={prefersReducedMotion ? { duration: 0 } : ACCORDION_SPRING}
+                      >
+                        {items.map((tx) => (
+                          <MovementRow key={tx.id} tx={tx} onEdit={onEditTx} onDelete={onDeleteTx} />
+                        ))}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </div>
               );
             })}

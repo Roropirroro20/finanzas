@@ -1,4 +1,5 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, CalendarCheck2, CreditCard, PieChart } from 'lucide-react';
 import {
   calcHealthScore,
@@ -12,6 +13,7 @@ import {
 import { getCat } from '../lib/constants';
 import { formatMonthShort } from '../lib/dates';
 import { numVal } from '../lib/format';
+import { TAP_PRIMARY } from '../lib/motion';
 import { useAppPreferences } from '../contexts/AppPreferencesContext';
 import { AnimatedNumber } from '../components/ui/AnimatedNumber';
 import { AmountDisplay } from '../components/ui/AmountDisplay';
@@ -51,6 +53,10 @@ export function InicioView({
   onPayDebt,
 }: InicioViewProps) {
   const { fmtCurrency } = useAppPreferences();
+  const prefersReducedMotion = useReducedMotion();
+  const [hoveredRowId, setHoveredRowId] = useState<string | null>(null);
+  const [donutActiveId, setDonutActiveId] = useState<string | null>(null);
+  const highlightedCatId = hoveredRowId ?? donutActiveId;
   const summary = useMemo(() => calcMonthSummary(state, monthDate), [state, monthDate]);
   const monthTx = useMemo(() => getMonthTx(state.transactions, monthDate), [state.transactions, monthDate]);
   const health = useMemo(() => calcHealthScore(summary), [summary]);
@@ -148,14 +154,15 @@ export function InicioView({
           <div className="mov-amt">
             <AmountDisplay value={item.amount} />
           </div>
-          <button
+          <motion.button
             type="button"
             className="up-pay-btn"
             disabled={busy}
+            whileTap={prefersReducedMotion || busy ? undefined : TAP_PRIMARY}
             onClick={() => (item.kind === 'fixed' ? onPayFixed(item.id) : onPayDebt(item.id))}
           >
             Pagar
-          </button>
+          </motion.button>
         </div>
       </div>
     );
@@ -372,35 +379,59 @@ export function InicioView({
                 />
               ) : (
                 <div className="cat-split">
-                  <CategoryDonut items={categories} total={summary.monthExpense} />
-                  <div className="cat-list">
-                    {categories.map((cat) => (
-                      <button
-                        key={cat.categoryId}
-                        type="button"
-                        className="cat-row-btn"
-                        onClick={() => onNavigate('movimientos', cat.categoryId)}
-                        title={`Ver movimientos de ${cat.name}`}
-                      >
-                        <div className="cat-icon" style={{ background: `${cat.color}1e` }}>
-                          {cat.icon}
-                        </div>
-                        <div className="cat-info">
-                          <div className="cat-name-row">
-                            <span className="cat-name">{cat.name}</span>
-                            <span className="cat-amount">
-                              <AmountDisplay value={cat.amount} />
-                            </span>
+                  <CategoryDonut
+                    items={categories}
+                    total={summary.monthExpense}
+                    externalActiveId={hoveredRowId}
+                    onActiveChange={setDonutActiveId}
+                    onSelectCategory={(catId) => onNavigate('movimientos', catId)}
+                  />
+                  <div
+                    className="cat-list"
+                    onPointerLeave={(e) => {
+                      if (e.pointerType === 'mouse') setHoveredRowId(null);
+                    }}
+                  >
+                    {categories.map((cat) => {
+                      const isActive = highlightedCatId === cat.categoryId;
+                      const isDimmed = highlightedCatId !== null && !isActive;
+                      return (
+                        <button
+                          key={cat.categoryId}
+                          type="button"
+                          className={`cat-row-btn${isActive ? ' is-active' : ''}`}
+                          style={{
+                            opacity: isDimmed ? 0.62 : 1,
+                            transition: prefersReducedMotion ? 'none' : 'opacity 0.18s ease, background 0.18s ease',
+                          }}
+                          onPointerEnter={(e) => {
+                            if (e.pointerType === 'mouse') setHoveredRowId(cat.categoryId);
+                          }}
+                          onFocus={() => setHoveredRowId(cat.categoryId)}
+                          onBlur={() => setHoveredRowId((prev) => (prev === cat.categoryId ? null : prev))}
+                          onClick={() => onNavigate('movimientos', cat.categoryId)}
+                          title={`Ver movimientos de ${cat.name}`}
+                        >
+                          <div className="cat-icon" style={{ background: `${cat.color}1e` }}>
+                            {cat.icon}
                           </div>
-                          <div className="cat-bar">
-                            <div style={{ width: `${cat.pct}%`, background: cat.color }} />
+                          <div className="cat-info">
+                            <div className="cat-name-row">
+                              <span className="cat-name">{cat.name}</span>
+                              <span className="cat-amount">
+                                <AmountDisplay value={cat.amount} />
+                              </span>
+                            </div>
+                            <div className="cat-bar">
+                              <div style={{ width: `${cat.pct}%`, background: cat.color }} />
+                            </div>
                           </div>
-                        </div>
-                        <div className="cat-right">
-                          <span className="cat-pct num">{cat.pct}%</span>
-                        </div>
-                      </button>
-                    ))}
+                          <div className="cat-right">
+                            <span className="cat-pct num">{cat.pct}%</span>
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               )}
