@@ -5,7 +5,7 @@ import { Play } from 'lucide-react';
  * Admite enlaces embed de YouTube (https://www.youtube.com/embed/...) o archivos MP4/WebM directos.
  * Mientras permanezca vacía no se carga ningún iframe ni script externo.
  */
-export const HELP_VIDEO_URL = '';
+export const HELP_VIDEO_URL = 'https://www.youtube.com/embed/8pZXYEk59Bo';
 
 function isDirectVideoFile(url: string): boolean {
   return /\.(mp4|webm|ogg)(\?.*)?$/i.test(url);
@@ -24,7 +24,9 @@ export function HelpVideoCard() {
             className="help-video-media"
             src={url}
             title="Recorrido en 90 segundos de Mis Finanzas"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            loading="lazy"
+            referrerPolicy="strict-origin-when-cross-origin"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
             allowFullScreen
           />
         )}
