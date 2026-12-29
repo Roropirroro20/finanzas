@@ -3768,16 +3768,34 @@ canvas {
   background: #0F1613;
   border-color: rgba(255, 255, 255, 0.09);
 }
+.help-video-frame {
+  display: block;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: #0A0E0C;
+  margin-bottom: 16px;
+  isolation: isolate;
+}
+:root[data-theme='dark'] .help-video-frame {
+  border-color: rgba(255, 255, 255, 0.09);
+}
 .help-video-card.has-media {
   background: #0A0E0C;
 }
 .help-video-media {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
   border: 0;
   display: block;
+}
+video.help-video-media {
   object-fit: cover;
 }
 .help-video-grid {
