@@ -262,16 +262,12 @@ canvas {
   z-index: 400;
   pointer-events: none;
   overflow: hidden;
-  will-change: transform, opacity;
+  will-change: opacity;
 }
 .wave-reveal-svg {
   width: 100%;
   height: 100%;
   display: block;
-}
-.wave-reveal-svg-desktop {
-  width: 124vw;
-  margin-left: -12vw;
 }
 :root[data-theme='dark'] .auth-btn {
   background: #FFFFFF;
